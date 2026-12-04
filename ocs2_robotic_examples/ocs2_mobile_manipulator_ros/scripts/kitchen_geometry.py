@@ -102,6 +102,23 @@ def kitchen():
     for y, h, glass in ((0.13, 0.16, (0.66, 0.42, 0.22)), (-0.02, 0.20, (0.70, 0.60, 0.36))):
         box("storage_jar", (-1.63, y, 0.90 + h / 2), (0.105, 0.105, h), glass, cylinder=True)
         box("jar_lid", (-1.63, y, 0.91 + h), (0.111, 0.111, 0.023), STEEL, cylinder=True)
+    # Freestanding prep table at the open end of the room.
+    tx, ty = 0.12, 1.45
+    box("table_top", (tx, ty, 0.735), (1.16, 0.64, 0.05), (0.83, 0.64, 0.41))
+    for dx in (-0.51, 0.51):
+        for dy in (-0.25, 0.25):
+            box("table_leg", (tx + dx, ty + dy, 0.355), (0.055, 0.055, 0.71), DARK)
+    for dy in (-0.25, 0.25):
+        box("table_apron", (tx, ty + dy, 0.68), (0.97, 0.035, 0.06), DARK)
+
+    # Open three-tier rack faces the aisle from the end of the left counter.
+    rx, ry = -1.50, 1.42
+    for dx in (-0.205, 0.205):
+        for dy in (-0.33, 0.33):
+            box("rack_upright", (rx + dx, ry + dy, 0.74), (0.04, 0.04, 1.48), DARK)
+    for z in (0.25, 0.80, 1.35):
+        box("rack_shelf", (rx, ry, z), (0.45, 0.70, 0.04), STEEL)
+        box("rack_front_rail", (rx + 0.2175, ry, z - 0.025), (0.015, 0.70, 0.03), (0.76, 0.36, 0.13))
     return parts
 
 
@@ -125,6 +142,41 @@ def cart():
             parts.append(Part("leg", (x, y, 0.148), (0.036, 0.036, 0.17), STEEL))
             parts.append(Part("caster", (x, y, 0.051), (0.073, 0.061, 0.102), DARK))
     return parts
+
+
+def cart_drag_obstacles(furniture, cart_parts):
+    """Aisle regions a cart center cannot enter, expanded by its footprint."""
+    cart_low = np.min([np.array(p.center) - np.array(p.size) / 2 for p in cart_parts], axis=0)
+    cart_high = np.max([np.array(p.center) + np.array(p.size) / 2 for p in cart_parts], axis=0)
+    blocked = []
+    for part in furniture:
+        if not part.collision:
+            continue
+        lo = np.array(part.center) - np.array(part.size) / 2 - cart_high
+        hi = np.array(part.center) + np.array(part.size) / 2 - cart_low
+        if lo[2] <= 0 <= hi[2] and np.all(lo[:2] < CART_MAX) and np.all(hi[:2] > CART_MIN):
+            blocked.append((lo[:2], hi[:2]))
+    return blocked
+
+
+def limit_cart_drag(start, requested, obstacles):
+    """Stop at the first furniture contact, including large jumps between feedback events."""
+    delta = np.clip(requested, CART_MIN, CART_MAX) - start
+    length = np.linalg.norm(delta)
+    if length == 0:
+        return start
+    end = 1.0
+    for lo, hi in obstacles:
+        moving = delta != 0
+        if np.any(~moving & ((start <= lo) | (start >= hi))):
+            continue
+        t0 = (lo[moving] - start[moving]) / delta[moving]
+        t1 = (hi[moving] - start[moving]) / delta[moving]
+        entry = max(0.0, np.minimum(t0, t1).max())
+        leave = min(end, np.maximum(t0, t1).min())
+        if entry < leave:
+            end = max(0.0, entry - 1e-5 / length)
+    return start + end * delta
 
 
 def static_voxels(grid):

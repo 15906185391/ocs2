@@ -81,3 +81,34 @@ def test_static_kitchen_survives_a_replaced_cart_snapshot():
     assert first[old] < 0 < cleared[old]
     assert first[furniture] == cleared[furniture] < 0
     assert not tracks and not g.occupied.any()
+
+
+def test_furniture_has_solid_supports_and_open_working_space():
+    from kitchen_geometry import kitchen, static_voxels
+
+    parts = kitchen()
+    g = LocalGrid([-2, -2, -0.5], [80, 80, 52], 0.05, "snapshot")
+    g.static = static_voxels(g)
+    field, _ = g.update(np.empty((0, 3)), np.zeros(3), 1)
+
+    def distance(point):
+        return field[tuple(np.floor((np.array(point) - g.minimum) / g.resolution).astype(int))]
+
+    for name, count in (("table_top", 1), ("table_leg", 4), ("rack_shelf", 3), ("rack_upright", 4)):
+        group = [part for part in parts if part.name == name]
+        assert len(group) == count
+        assert all(part.collision and distance(part.center) < 0 for part in group)
+    for point in [(0.12, 1.45, 0.40), (-1.50, 1.42, 0.52), (-1.50, 1.42, 1.08)]:
+        assert distance(point) > 0.10
+
+
+def test_cart_stops_at_table_leg_and_can_reverse_or_go_around():
+    from kitchen_geometry import cart, cart_drag_obstacles, kitchen, limit_cart_drag
+
+    blocked = cart_drag_obstacles(kitchen(), cart())
+    start, end = np.array([-0.80, 1.20]), np.array([1.45, 1.20])
+    stopped = limit_cart_drag(start, end, blocked)
+    assert stopped[0] == pytest.approx(-0.6525, abs=2e-5) and stopped[1] == start[1]
+    np.testing.assert_allclose(limit_cart_drag(stopped, start, blocked), start)
+    before, after = start - [0, 0.5], end - [0, 0.5]
+    np.testing.assert_allclose(limit_cart_drag(before, after, blocked), after)

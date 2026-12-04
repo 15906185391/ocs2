@@ -18,7 +18,7 @@ from visualization_msgs.msg import (
     MarkerArray,
 )
 
-from kitchen_geometry import CART_MAX, CART_MIN, CART_START, HANDLE_Z, cart, kitchen
+from kitchen_geometry import CART_START, HANDLE_Z, cart, cart_drag_obstacles, kitchen, limit_cart_drag
 
 
 def marker(part, index, z_offset=0.0):
@@ -57,7 +57,8 @@ class KitchenScene(Node):
             "mobile_manipulator/kitchen",
             QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
         )
-        furniture = [marker(part, index) for index, part in enumerate(kitchen())]
+        fixed_parts = kitchen()
+        furniture = [marker(part, index) for index, part in enumerate(fixed_parts)]
         for piece in furniture:
             piece.header.frame_id = "world"
         static.publish(MarkerArray(markers=furniture))
@@ -72,6 +73,7 @@ class KitchenScene(Node):
         ]
         self.xy = np.array(CART_START)
         parts = cart()
+        self.drag_obstacles = cart_drag_obstacles(fixed_parts, parts)
         self.samples = cart_samples(parts)
         self.server = InteractiveMarkerServer(self, "mobile_manipulator/kitchen_obstacle")
         handle = InteractiveMarker(
@@ -108,7 +110,7 @@ class KitchenScene(Node):
             return
         pos = feedback.pose.position
         if feedback.header.frame_id == "world" and np.isfinite([pos.x, pos.y]).all():
-            self.xy = np.clip([pos.x, pos.y], CART_MIN, CART_MAX)
+            self.xy = limit_cart_drag(self.xy, [pos.x, pos.y], self.drag_obstacles)
         self.server.setPose("kitchen_cart", cart_pose(self.xy), Header(frame_id="world"))
         # The server applies pending changes after this callback. The periodic
         # point cloud uses the same accepted pose, including after mouse release.
