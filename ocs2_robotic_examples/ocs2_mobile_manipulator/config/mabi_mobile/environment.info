@@ -1,0 +1,15 @@
+; Static axis-aligned boxes in world, in meters. Size is the full side length.
+clearance 0.09
+weight 5000
+boxes
+{
+  post
+  {
+    x 0.85
+    y 0.24
+    z 0.35
+    sizeX 0.22
+    sizeY 0.22
+    sizeZ 0.70
+  }
+}

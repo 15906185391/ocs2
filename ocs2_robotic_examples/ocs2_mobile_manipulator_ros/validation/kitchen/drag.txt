@@ -1,0 +1,3 @@
+Ready to drag. Start xy: [0.93 0.52]
+End xy: [ 1.28469253 -0.26651049] Applied maps: 82 with moving cart: 9
+Old/new cart center ESDF (m): 0.59548366 -0.175 fridge/oven/hood/sink (m): [-0.325 -0.075 -0.075 -0.025]

@@ -53,8 +53,8 @@ Visualization Manager:
       Description File: ""
       Description Source: Topic
       Description Topic:
-        Depth: 5
-        Durability Policy: Volatile
+        Depth: 1
+        Durability Policy: Transient Local
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /robot_description
@@ -182,7 +182,7 @@ Visualization Manager:
       Name: TF
       Show Arrows: true
       Show Axes: true
-      Show Names: true
+      Show Names: false
       Tree:
         world:
           command:
@@ -205,6 +205,24 @@ Visualization Manager:
                                 panda_rightfinger:
                                   {}
       Update Interval: 0
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Online obstacle voxels and velocity
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /mobile_manipulator/online_obstacles
+      Value: true
+    - Class: rviz_default_plugins/MarkerArray
+      Enabled: true
+      Name: Environment obstacles
+      Topic:
+        Depth: 1
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Value: /mobile_manipulator/environment
       Value: true
     - Class: rviz_default_plugins/MarkerArray
       Enabled: true
@@ -242,8 +260,8 @@ Visualization Manager:
     - Class: rviz_default_plugins/InteractiveMarkers
       Enable Transparency: true
       Enabled: true
-      Interactive Markers Namespace: ""
-      Name: InteractiveMarkers
+      Interactive Markers Namespace: /mobile_manipulator/goal_marker
+      Name: End-effector goal
       Show Axes: false
       Show Descriptions: true
       Show Visual Aids: false
@@ -306,7 +324,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 1.6701574325561523
+      Distance: 2.3
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -315,7 +333,7 @@ Visualization Manager:
       Focal Point:
         X: -0.038962461054325104
         Y: -0.20587436854839325
-        Z: 0.2906208038330078
+        Z: 0.55
       Focal Shape Fixed Size: false
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false

@@ -29,6 +29,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 #pragma once
 
+
 // OCS2
 #include <ocs2_core/Types.h>
 #include <ocs2_core/initialization/Initializer.h>
@@ -43,6 +44,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 namespace ocs2 {
 namespace mobile_manipulator {
+
+struct EnvironmentScene;
 
 /**
  * Mobile Manipulator Robot Interface class
@@ -60,6 +63,9 @@ class MobileManipulatorInterface final : public RobotInterface {
    * @param [in] urdfFile: The absolute path to the URDF file for the robot.
    */
   MobileManipulatorInterface(const std::string& taskFile, const std::string& libraryFolder, const std::string& urdfFile);
+
+  MobileManipulatorInterface(const std::string& taskFile, const std::string& libraryFolder, const std::string& urdfFile,
+                             const EnvironmentScene& environment);
 
   const vector_t& getInitialState() { return initialState_; }
 

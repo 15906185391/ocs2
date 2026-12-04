@@ -3,6 +3,7 @@ from launch.substitutions import LaunchConfiguration
 
 import launch
 import launch_ros.actions
+from launch_ros.parameter_descriptions import ParameterValue
 from ament_index_python.packages import get_package_share_directory
 
 
@@ -40,16 +41,27 @@ def generate_launch_description():
             name='libFolder',
             default_value=default_lib_folder
         ),
-        launch.actions.IncludeLaunchDescription(
-            launch.launch_description_sources.PythonLaunchDescriptionSource(
-                os.path.join(get_package_share_directory(
-                    'ocs2_mobile_manipulator_ros'), 'launch/include/visualize.launch.py')
+        launch.actions.DeclareLaunchArgument('onlineMapConfig', default_value=os.path.join(
+            get_package_share_directory('ocs2_mobile_manipulator_ros'), 'config', 'online_map.yaml')),
+        launch.actions.DeclareLaunchArgument('onlineEnvironment', default_value='false'),
+        launch.actions.DeclareLaunchArgument('environmentFile', default_value=''),
+        launch.actions.GroupAction(actions=[
+            # The display and its publisher must use the same robot description,
+            # even when another robot is present in the ROS domain.
+            launch_ros.actions.SetRemap(
+                src='/robot_description', dst='/mobile_manipulator/robot_description'
             ),
-            launch_arguments={
-                'urdfFile': LaunchConfiguration('urdfFile'),
-                'rviz': LaunchConfiguration('rviz')
-            }.items()
-        ),
+            launch.actions.IncludeLaunchDescription(
+                launch.launch_description_sources.PythonLaunchDescriptionSource(
+                    os.path.join(get_package_share_directory(
+                        'ocs2_mobile_manipulator_ros'), 'launch/include/visualize.launch.py')
+                ),
+                launch_arguments={
+                    'urdfFile': LaunchConfiguration('urdfFile'),
+                    'rviz': LaunchConfiguration('rviz')
+                }.items()
+            ),
+        ]),
         launch_ros.actions.Node(
             package='ocs2_mobile_manipulator_ros',
             executable='mobile_manipulator_mpc_node',
@@ -58,6 +70,9 @@ def generate_launch_description():
             condition=launch.conditions.IfCondition(LaunchConfiguration("debug")),
             output='screen',
             parameters=[
+                LaunchConfiguration('onlineMapConfig'),
+                {'onlineEnvironment': ParameterValue(LaunchConfiguration('onlineEnvironment'), value_type=bool)},
+                {'environmentFile': ParameterValue(LaunchConfiguration('environmentFile'), value_type=str)},
                 {
                     'taskFile': launch.substitutions.LaunchConfiguration('taskFile')
                 },
@@ -77,6 +92,9 @@ def generate_launch_description():
             condition=launch.conditions.UnlessCondition(LaunchConfiguration("debug")),
             output='screen',
             parameters=[
+                LaunchConfiguration('onlineMapConfig'),
+                {'onlineEnvironment': ParameterValue(LaunchConfiguration('onlineEnvironment'), value_type=bool)},
+                {'environmentFile': ParameterValue(LaunchConfiguration('environmentFile'), value_type=str)},
                 {
                     'taskFile': launch.substitutions.LaunchConfiguration('taskFile')
                 },
@@ -95,6 +113,8 @@ def generate_launch_description():
             prefix=LaunchConfiguration('terminal_prefix'),
             output='screen',
             parameters=[
+                {'onlineEnvironment': ParameterValue(LaunchConfiguration('onlineEnvironment'), value_type=bool)},
+                {'environmentFile': ParameterValue(LaunchConfiguration('environmentFile'), value_type=str)},
                 {
                     'taskFile': launch.substitutions.LaunchConfiguration('taskFile')
                 },
@@ -112,7 +132,7 @@ def generate_launch_description():
             name='mobile_manipulator_target',
             prefix=LaunchConfiguration('terminal_prefix'),
             output='screen',
-            parameters=[]
+            parameters=[{'interactiveMarkerNamespace': 'mobile_manipulator/goal_marker'}]
         )
     ])
     return ld

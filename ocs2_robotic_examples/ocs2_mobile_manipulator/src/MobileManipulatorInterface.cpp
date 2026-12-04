@@ -49,6 +49,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ocs2_self_collision/SelfCollisionConstraint.h>
 #include <ocs2_self_collision/SelfCollisionConstraintCppAd.h>
 
+#include "ocs2_mobile_manipulator/EnvironmentScene.h"
 #include "ocs2_mobile_manipulator/ManipulatorModelInfo.h"
 #include "ocs2_mobile_manipulator/MobileManipulatorPreComputation.h"
 #include "ocs2_mobile_manipulator/constraint/EndEffectorConstraint.h"
@@ -70,7 +71,11 @@ namespace mobile_manipulator {
 /******************************************************************************************************/
 /******************************************************************************************************/
 MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFile, const std::string& libraryFolder,
-                                                       const std::string& urdfFile) {
+                                                       const std::string& urdfFile)
+    : MobileManipulatorInterface(taskFile, libraryFolder, urdfFile, EnvironmentScene{}) {}
+
+MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFile, const std::string& libraryFolder,
+                                                       const std::string& urdfFile, const EnvironmentScene& environment) {
   // check that task file exists
   boost::filesystem::path taskFilePath(taskFile);
   if (boost::filesystem::exists(taskFilePath)) {
@@ -179,6 +184,16 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
                                                     libraryFolder, recompileLibraries));
   }
 
+  if (!environment.boxes.empty()) {
+    auto constraint = std::make_unique<MobileManipulatorSelfCollisionConstraint>(
+        MobileManipulatorPinocchioMapping(manipulatorModelInfo_), createEnvironmentGeometry(*pinocchioInterfacePtr_, environment),
+        environment.clearance);
+    auto penalty = std::make_unique<SquaredHingePenalty>(SquaredHingePenalty::Config{environment.weight, 0.0});
+    auto cost = std::make_unique<StateSoftConstraint>(std::move(constraint), std::move(penalty));
+    problem_.finalSoftConstraintPtr->add("environmentCollision", std::unique_ptr<StateCost>(cost->clone()));
+    problem_.stateSoftConstraintPtr->add("environmentCollision", std::move(cost));
+  }
+
   // Dynamics
   switch (manipulatorModelInfo_.manipulatorModelType) {
     case ManipulatorModelType::DefaultManipulator: {
@@ -208,7 +223,7 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
   /*
    * Pre-computation
    */
-  if (usePreComputation) {
+  if (usePreComputation || !environment.boxes.empty()) {
     problem_.preComputationPtr.reset(new MobileManipulatorPreComputation(*pinocchioInterfacePtr_, manipulatorModelInfo_));
   }
 

@@ -13,6 +13,7 @@ find_package(urdf REQUIRED)
 find_package(kdl_parser REQUIRED)
 find_package(robot_state_publisher REQUIRED)
 
+find_package(ocs2_msgs REQUIRED)
 find_package(ocs2_ros_interfaces REQUIRED)
 find_package(ocs2_core REQUIRED)
 find_package(ocs2_ddp REQUIRED)
@@ -38,6 +39,7 @@ set(dependencies
   urdf
   kdl_parser
   robot_state_publisher
+  ocs2_msgs
   ocs2_ros_interfaces
   ocs2_core
   ocs2_ddp
@@ -51,6 +53,7 @@ set(dependencies
 )
 
 add_executable(mobile_manipulator_mpc_node
+  src/OnlineEnvironment.cpp
   src/MobileManipulatorMpcNode.cpp
 )
 target_include_directories(mobile_manipulator_mpc_node PRIVATE
@@ -103,8 +106,22 @@ install(DIRECTORY include/${PROJECT_NAME}/
   DESTINATION include/${PROJECT_NAME}
 )
 
-install(DIRECTORY launch rviz
+install(PROGRAMS scripts/local_esdf_mapper.py scripts/demo_environment_cloud.py scripts/kitchen_scene.py DESTINATION lib/${PROJECT_NAME})
+
+install(FILES scripts/kitchen_geometry.py DESTINATION lib/${PROJECT_NAME})
+
+install(DIRECTORY launch rviz config
   DESTINATION share/${PROJECT_NAME}
 )
+
+if(BUILD_TESTING)
+  find_package(ament_index_cpp REQUIRED)
+  find_package(ament_cmake_pytest REQUIRED)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_pytest_test(LocalEsdfMappingTest test/test_local_esdf.py)
+  ament_add_gtest(OnlineCollisionCostTest test/testOnlineCost.cpp src/OnlineEnvironment.cpp)
+  ament_target_dependencies(OnlineCollisionCostTest ament_index_cpp ${dependencies})
+  target_compile_options(OnlineCollisionCostTest PRIVATE ${OCS2_PINOCCHIO_FLAGS})
+endif()
 
 ament_package()

@@ -34,6 +34,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ocs2_ros_interfaces/mrt/MRT_ROS_Interface.h>
 
 #include <stdexcept>
+#include <pinocchio/algorithm/frames.hpp>
 
 #include "rclcpp/rclcpp.hpp"
 
@@ -91,13 +92,31 @@ int main(int argc, char** argv) {
   vector_t initTarget(7);
   initTarget.head(3) << 1, 0, 1;
   initTarget.tail(4) << Eigen::Quaternion<scalar_t>(1, 0, 0, 0).coeffs();
+  const bool online = node->declare_parameter<bool>("onlineEnvironment", false);
+  if (!node->declare_parameter<std::string>("environmentFile", "").empty() || online) {
+    // Wait for a user goal at the actual tool pose in the obstacle scene.
+    auto kinematics = interface.getPinocchioInterface();
+    const auto& model = kinematics.getModel();
+    auto& data = kinematics.getData();
+    pinocchio::framesForwardKinematics(model, data, initObservation.state);
+    const auto& tool = data.oMf[model.getFrameId(interface.getManipulatorModelInfo().eeFrame)];
+    initTarget.head<3>() = tool.translation();
+    initTarget.tail<4>() = Eigen::Quaterniond(tool.rotation()).coeffs();
+  }
   const vector_t zeroInput =
       vector_t::Zero(interface.getManipulatorModelInfo().inputDim);
   const TargetTrajectories initTargetTrajectories({initObservation.time},
                                                   {initTarget}, {zeroInput});
 
   // Run dummy (loops while ros is ok)
-  dummy.run(initObservation, initTargetTrajectories);
+  try {
+    dummy.run(initObservation, initTargetTrajectories);
+  } catch (const std::runtime_error&) {
+    // SIGINT can invalidate the context while the dummy loop is spinning or sleeping.
+    if (rclcpp::ok(node->get_node_base_interface()->get_context())) {
+      throw;
+    }
+  }
 
   // Successful exit
   return 0;

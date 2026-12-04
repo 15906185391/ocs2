@@ -22,6 +22,12 @@
   <depend>kdl_parser</depend>
   <depend>robot_state_publisher</depend>
 
+  <depend>ocs2_msgs</depend>
+  <exec_depend>interactive_markers</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>python3-scipy</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>tf2_ros_py</exec_depend>
   <depend>ocs2_ros_interfaces</depend>
   <depend>ocs2_core</depend>
   <depend>ocs2_ddp</depend>
@@ -37,6 +43,10 @@
 
   <depend>eigen3_cmake_module</depend>
   <depend>boost</depend>
+
+  <test_depend>ament_index_cpp</test_depend>
+  <test_depend>ament_cmake_pytest</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

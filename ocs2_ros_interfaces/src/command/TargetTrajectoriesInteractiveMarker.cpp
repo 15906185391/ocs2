@@ -42,7 +42,7 @@ TargetTrajectoriesInteractiveMarker::TargetTrajectoriesInteractiveMarker(
     const rclcpp::Node::SharedPtr& node, const std::string& topicPrefix,
     GaolPoseToTargetTrajectories gaolPoseToTargetTrajectories)
     : node_(node),
-      server_("simple_marker", node_),
+      server_(node_->declare_parameter<std::string>("interactiveMarkerNamespace", "simple_marker"), node_),
       gaolPoseToTargetTrajectories_(std::move(gaolPoseToTargetTrajectories)) {
   // observation subscriber
   auto observationCallback =

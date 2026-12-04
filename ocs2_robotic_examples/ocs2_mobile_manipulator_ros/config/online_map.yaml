@@ -1,0 +1,13 @@
+local_esdf_mapper:
+  ros__parameters:
+    grid_min: [-2.0, -2.0, -0.5]  # lower world-frame corner, meters
+    grid_size: [80, 80, 52]       # x, y, z cells
+    resolution: 0.05             # meters per voxel
+    max_cloud_age: 1.0           # seconds in ROS time
+
+mobile_manipulator_mpc:
+  ros__parameters:
+    obstaclePredictionHorizon: 1.0  # seconds of constant-velocity prediction
+    mapMaxAge: 1.0
+    onlineClearance: 0.08           # meters, soft surface clearance
+    onlineWeight: 1500.0

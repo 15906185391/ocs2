@@ -25,6 +25,7 @@ configure_file(
 )
 
 add_library(${PROJECT_NAME}
+  src/EnvironmentScene.cpp
   src/FactoryFunctions.cpp
   src/MobileManipulatorPreComputation.cpp
   src/MobileManipulatorPinocchioMapping.cpp
@@ -127,6 +128,7 @@ if(BUILD_TESTING)
     )
   endmacro()
 
+  add_ocs2_test(EnvironmentCollisionTest test/testEnvironmentCollision.cpp)
   add_ocs2_test(SelfCollisionTest test/testSelfCollision.cpp)
   add_ocs2_test(EndEffectorConstraintTest test/testEndEffectorConstraint.cpp)
   add_ocs2_test(DummyMobileManipulatorTest test/testDummyMobileManipulator.cpp)

@@ -1,0 +1,71 @@
+Panels:
+  - Class: rviz_common/Displays
+    Name: Displays
+Visualization Manager:
+  Global Options:
+    Fixed Frame: world
+    Background Color: 58; 66; 71
+    Frame Rate: 30
+  Displays:
+    - Class: rviz_default_plugins/RobotModel
+      Name: RobotModel
+      Enabled: true
+      Description Source: Topic
+      Description Topic:
+        Value: /mobile_manipulator/robot_description
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Kitchen
+      Enabled: true
+      Topic:
+        Value: /mobile_manipulator/kitchen
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Name: Kitchen cart
+      Enabled: true
+      Interactive Markers Namespace: /mobile_manipulator/kitchen_obstacle
+      Show Descriptions: false
+    - Class: rviz_default_plugins/InteractiveMarkers
+      Name: End-effector goal
+      Enabled: true
+      Interactive Markers Namespace: /mobile_manipulator/goal_marker
+      Show Descriptions: false
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Cart velocity and voxels
+      Enabled: true
+      Namespaces:
+        occupied: false
+        velocities: true
+      Topic:
+        Value: /mobile_manipulator/online_obstacles
+        Durability Policy: Transient Local
+        Reliability Policy: Reliable
+        Depth: 1
+    - Class: rviz_default_plugins/PoseArray
+      Name: MPC tool trajectory
+      Enabled: true
+      Shape: Axes
+      Axes Length: 0.06
+      Axes Radius: 0.006
+      Topic:
+        Value: /mobile_manipulator/optimizedPoseTrajectory
+  Tools:
+    - Class: rviz_default_plugins/Interact
+    - Class: rviz_default_plugins/MoveCamera
+  Views:
+    Current:
+      Class: rviz_default_plugins/Orbit
+      Distance: 8.2
+      Pitch: 0.50
+      Yaw: 0.85
+      Focal Point: {X: -0.12, Y: -0.12, Z: 0.66}
+      Target Frame: <Fixed Frame>
+Window Geometry:
+  Width: 1240
+  Height: 790
+  X: 10
+  Y: 10

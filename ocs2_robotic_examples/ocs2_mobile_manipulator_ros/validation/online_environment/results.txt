@@ -1,0 +1,4 @@
+online observations 186 applied maps 111 applied with motion 42 applied with post 88 applied empty 23
+blind observations 186 applied maps 121 applied with motion 0 applied with post 0 applied empty 121
+blind min surface gaps (post, moving) [-0.03988805 -0.11089639] final tool error 0.0015817550173070245 observations 186
+online min surface gaps (post, moving) [0.1068318  0.06833898] final tool error 0.0013161751105530933 observations 186
