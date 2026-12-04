@@ -68,6 +68,11 @@ class TargetTrajectoriesInteractiveMarker final {
    */
   void publishInteractiveMarker() { rclcpp::spin(node_); }
 
+  void setGoalPose(const geometry_msgs::msg::Pose& pose) {
+    server_.setPose("Goal", pose);
+    server_.applyChanges();
+  }
+
  private:
   visualization_msgs::msg::InteractiveMarker createInteractiveMarker() const;
   void processFeedback(

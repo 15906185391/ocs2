@@ -27,6 +27,10 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  ******************************************************************************/
 
+#include <optional>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
+
 #include <ocs2_ros_interfaces/command/TargetTrajectoriesInteractiveMarker.h>
 
 using namespace ocs2;
@@ -57,8 +61,29 @@ int main(int argc, char* argv[]) {
   rclcpp::Node::SharedPtr node =
       rclcpp::Node::make_shared(robotName + "_target");
 
+  const auto frame = node->declare_parameter<std::string>("initialGoalFrame", "");
+  std::optional<geometry_msgs::msg::Pose> initialPose;
+  if (!frame.empty()) {
+    tf2_ros::Buffer buffer(node->get_clock());
+    tf2_ros::TransformListener listener(buffer, node, true);
+    while (rclcpp::ok() && !buffer.canTransform("world", frame, tf2::TimePointZero, tf2::durationFromSec(0.25))) {
+      RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 5000, "Waiting for goal frame %s", frame.c_str());
+    }
+    if (!rclcpp::ok()) {
+      return 0;
+    }
+    const auto tf = buffer.lookupTransform("world", frame, tf2::TimePointZero).transform;
+    initialPose.emplace();
+    initialPose->position.x = tf.translation.x;
+    initialPose->position.y = tf.translation.y;
+    initialPose->position.z = tf.translation.z;
+    initialPose->orientation = tf.rotation;
+  }
   TargetTrajectoriesInteractiveMarker targetPoseCommand(
       node, robotName, &goalPoseToTargetTrajectories);
+  if (initialPose) {
+    targetPoseCommand.setGoalPose(*initialPose);
+  }
   targetPoseCommand.publishInteractiveMarker();
 
   // Successful exit

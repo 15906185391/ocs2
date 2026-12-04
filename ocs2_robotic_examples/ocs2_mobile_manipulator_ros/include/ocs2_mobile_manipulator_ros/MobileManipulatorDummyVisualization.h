@@ -35,6 +35,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ocs2_self_collision_visualization/GeometryInterfaceVisualization.h>
 #include <tf2_ros/transform_broadcaster.h>
 
+#include <deque>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 
@@ -68,6 +69,15 @@ class MobileManipulatorDummyVisualization final : public DummyObserver {
                                  const TargetTrajectories& targetTrajectories);
   void publishOptimizedTrajectory(const rclcpp::Time& timeStamp,
                                   const PrimalSolution& policy);
+
+  void publishObservedPaths(const rclcpp::Time& timeStamp, const SystemObservation& observation);
+  struct PathSample {
+    scalar_t time;
+    geometry_msgs::msg::Point base;
+    geometry_msgs::msg::Point tool;
+  };
+  std::deque<PathSample> observedPath_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr observedPathPublisher_;
 
   rclcpp::Node::SharedPtr node_;
   PinocchioInterface pinocchioInterface_;

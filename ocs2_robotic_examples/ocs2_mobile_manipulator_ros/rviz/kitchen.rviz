@@ -1,10 +1,13 @@
 Panels:
   - Class: rviz_common/Displays
     Name: Displays
+  - Class: rviz_common/Views
+    Name: Views
+    Expanded: []
 Visualization Manager:
   Global Options:
     Fixed Frame: world
-    Background Color: 58; 66; 71
+    Background Color: 63; 72; 82
     Frame Rate: 30
   Displays:
     - Class: rviz_default_plugins/RobotModel
@@ -45,26 +48,57 @@ Visualization Manager:
         Durability Policy: Transient Local
         Reliability Policy: Reliable
         Depth: 1
-    - Class: rviz_default_plugins/PoseArray
-      Name: MPC tool trajectory
+    - Class: rviz_default_plugins/MarkerArray
+      Name: MPC predicted paths
       Enabled: true
-      Shape: Axes
-      Axes Length: 0.06
-      Axes Radius: 0.006
       Topic:
-        Value: /mobile_manipulator/optimizedPoseTrajectory
+        Value: /mobile_manipulator/optimizedStateTrajectory
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        Depth: 1
+    - Class: rviz_default_plugins/MarkerArray
+      Name: Observed paths (8 s)
+      Enabled: true
+      Topic:
+        Value: /mobile_manipulator/observedPaths
+        Reliability Policy: Reliable
+        Durability Policy: Volatile
+        Depth: 1
   Tools:
     - Class: rviz_default_plugins/Interact
     - Class: rviz_default_plugins/MoveCamera
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 8.2
-      Pitch: 0.50
-      Yaw: 0.85
-      Focal Point: {X: -0.12, Y: -0.12, Z: 0.66}
+      Distance: 7.15
+      Pitch: 0.56
+      Yaw: 1.12
+      Focal Point: {X: -0.18, Y: -0.27, Z: 0.75}
       Target Frame: <Fixed Frame>
+    Saved:
+      - Class: rviz_default_plugins/Orbit
+        Name: Kitchen overview
+        Target Frame: world
+        Distance: 7.15
+        Pitch: 0.56
+        Yaw: 1.12
+        Focal Point: {X: -0.18, Y: -0.27, Z: 0.75}
+      - Class: rviz_default_plugins/Orbit
+        Name: Aisle from above
+        Target Frame: world
+        Distance: 5.6
+        Pitch: 1.55
+        Yaw: 1.57
+        Focal Point: {X: 0.0, Y: 0.0, Z: 0.22}
+      - Class: rviz_default_plugins/Orbit
+        Name: Worktop and wrist
+        Target Frame: world
+        Distance: 3.8
+        Pitch: 0.35
+        Yaw: 1.32
+        Focal Point: {X: 0.0, Y: -0.60, Z: 0.83}
 Window Geometry:
+  Hide Right Dock: true
   Width: 1240
   Height: 790
   X: 10

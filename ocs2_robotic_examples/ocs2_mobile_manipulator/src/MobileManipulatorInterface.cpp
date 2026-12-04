@@ -211,6 +211,7 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
           new FullyActuatedFloatingArmManipulatorDynamics(manipulatorModelInfo_, "dynamics", libraryFolder, recompileLibraries, true));
       break;
     }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator:
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       problem_.dynamicsPtr.reset(
           new WheelBasedMobileManipulatorDynamics(manipulatorModelInfo_, "dynamics", libraryFolder, recompileLibraries, true));

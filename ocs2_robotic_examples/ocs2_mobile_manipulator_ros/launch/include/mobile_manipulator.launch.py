@@ -44,6 +44,7 @@ def generate_launch_description():
         launch.actions.DeclareLaunchArgument('onlineMapConfig', default_value=os.path.join(
             get_package_share_directory('ocs2_mobile_manipulator_ros'), 'config', 'online_map.yaml')),
         launch.actions.DeclareLaunchArgument('onlineEnvironment', default_value='false'),
+        launch.actions.DeclareLaunchArgument('initialGoalFrame', default_value=''),
         launch.actions.DeclareLaunchArgument('environmentFile', default_value=''),
         launch.actions.GroupAction(actions=[
             # The display and its publisher must use the same robot description,
@@ -132,7 +133,8 @@ def generate_launch_description():
             name='mobile_manipulator_target',
             prefix=LaunchConfiguration('terminal_prefix'),
             output='screen',
-            parameters=[{'interactiveMarkerNamespace': 'mobile_manipulator/goal_marker'}]
+            parameters=[{'interactiveMarkerNamespace': 'mobile_manipulator/goal_marker',
+                         'initialGoalFrame': ParameterValue(LaunchConfiguration('initialGoalFrame'), value_type=str)}]
         )
     ])
     return ld

@@ -80,6 +80,8 @@ void MobileManipulatorDummyVisualization::launchVisualizerNode() {
   stateOptimizedPublisher_ =
       node_->create_publisher<visualization_msgs::msg::MarkerArray>(
           "/mobile_manipulator/optimizedStateTrajectory", 1);
+  observedPathPublisher_ = node_->create_publisher<visualization_msgs::msg::MarkerArray>(
+      "/mobile_manipulator/observedPaths", 1);
   stateOptimizedPosePublisher_ =
       node_->create_publisher<geometry_msgs::msg::PoseArray>(
           "/mobile_manipulator/optimizedPoseTrajectory", 1);
@@ -127,6 +129,7 @@ void MobileManipulatorDummyVisualization::update(
   publishObservation(timeStamp, observation);
   publishTargetTrajectories(timeStamp, command.mpcTargetTrajectories_);
   publishOptimizedTrajectory(timeStamp, policy);
+  publishObservedPaths(timeStamp, observation);
   if (geometryVisualization_ != nullptr) {
     geometryVisualization_->publishDistances(observation.state);
   }
@@ -200,9 +203,9 @@ void MobileManipulatorDummyVisualization::publishTargetTrajectories(
 /******************************************************************************************************/
 void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
     const rclcpp::Time& timeStamp, const PrimalSolution& policy) {
-  const scalar_t TRAJECTORYLINEWIDTH = 0.005;
-  const std::array<scalar_t, 3> red{0.6350, 0.0780, 0.1840};
-  const std::array<scalar_t, 3> blue{0, 0.4470, 0.7410};
+  constexpr scalar_t trajectoryLineWidth = 0.018;
+  const std::array<scalar_t, 3> baseColor{1.0, 0.65, 0.12};
+  const std::array<scalar_t, 3> toolColor{0.10, 0.91, 1.0};
   const auto& mpcStateTrajectory = policy.stateTrajectory_;
 
   visualization_msgs::msg::MarkerArray markerArray;
@@ -219,18 +222,18 @@ void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
 
   std::vector<geometry_msgs::msg::Point> endEffectorTrajectory;
   endEffectorTrajectory.reserve(mpcStateTrajectory.size());
+  const auto eeIndex = model.getBodyId(modelInfo_.eeFrame);
   std::for_each(mpcStateTrajectory.begin(), mpcStateTrajectory.end(),
                 [&](const Eigen::VectorXd& state) {
                   pinocchio::forwardKinematics(model, data, state);
                   pinocchio::updateFramePlacements(model, data);
-                  const auto eeIndex = model.getBodyId(modelInfo_.eeFrame);
                   const vector_t eePosition = data.oMf[eeIndex].translation();
                   endEffectorTrajectory.push_back(
                       ros_msg_helpers::getPointMsg(eePosition));
                 });
 
   markerArray.markers.emplace_back(ros_msg_helpers::getLineMsg(
-      std::move(endEffectorTrajectory), blue, TRAJECTORYLINEWIDTH));
+      std::move(endEffectorTrajectory), toolColor, trajectoryLineWidth));
   markerArray.markers.back().ns = "EE Trajectory";
 
   // Extract base pose from state
@@ -251,7 +254,7 @@ void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
                 });
 
   markerArray.markers.emplace_back(ros_msg_helpers::getLineMsg(
-      std::move(baseTrajectory), red, TRAJECTORYLINEWIDTH));
+      std::move(baseTrajectory), baseColor, trajectoryLineWidth));
   markerArray.markers.back().ns = "Base Trajectory";
 
   assignHeader(markerArray.markers.begin(), markerArray.markers.end(),
@@ -261,6 +264,47 @@ void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
 
   stateOptimizedPublisher_->publish(markerArray);
   stateOptimizedPosePublisher_->publish(poseArray);
+}
+
+void MobileManipulatorDummyVisualization::publishObservedPaths(
+    const rclcpp::Time& timeStamp, const SystemObservation& observation) {
+  if (observedPathPublisher_->get_subscription_count() == 0) {
+    observedPath_.clear();
+    return;
+  }
+  if (!observedPath_.empty() && observation.time < observedPath_.back().time) {
+    observedPath_.clear();
+  }
+  constexpr scalar_t sampleInterval = 0.1;
+  constexpr scalar_t historyDuration = 8.0;
+  if (!observedPath_.empty() && observation.time - observedPath_.back().time < sampleInterval) {
+    return;
+  }
+  while (!observedPath_.empty() && observation.time - observedPath_.front().time > historyDuration) {
+    observedPath_.pop_front();
+  }
+
+  const auto& model = pinocchioInterface_.getModel();
+  auto& data = pinocchioInterface_.getData();
+  pinocchio::forwardKinematics(model, data, observation.state);
+  const auto tool = pinocchio::updateFramePlacement(model, data, model.getBodyId(modelInfo_.eeFrame)).translation();
+  observedPath_.push_back({observation.time, ros_msg_helpers::getPointMsg(getBasePosition(observation.state, modelInfo_)),
+                           ros_msg_helpers::getPointMsg(tool)});
+
+  std::vector<geometry_msgs::msg::Point> base, wrist;
+  base.reserve(observedPath_.size());
+  wrist.reserve(observedPath_.size());
+  for (const auto& sample : observedPath_) {
+    base.push_back(sample.base);
+    wrist.push_back(sample.tool);
+  }
+  visualization_msgs::msg::MarkerArray paths;
+  paths.markers.push_back(ros_msg_helpers::getLineMsg(std::move(base), {0.98, 0.80, 0.56}, 0.012));
+  paths.markers.back().ns = "Observed base";
+  paths.markers.push_back(ros_msg_helpers::getLineMsg(std::move(wrist), {0.60, 0.83, 0.96}, 0.012));
+  paths.markers.back().ns = "Observed tool";
+  assignHeader(paths.markers.begin(), paths.markers.end(), ros_msg_helpers::getHeaderMsg("world", timeStamp));
+  observedPathPublisher_->publish(paths);
 }
 
 }  // namespace mobile_manipulator

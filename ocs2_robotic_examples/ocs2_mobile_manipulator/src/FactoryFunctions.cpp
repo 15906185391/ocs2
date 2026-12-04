@@ -67,6 +67,7 @@ PinocchioInterface createPinocchioInterface(const std::string& robotUrdfPath, co
       // return pinocchio interface
       return getPinocchioInterfaceFromUrdfFile(robotUrdfPath, jointComposite);
     }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator:
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       // add XY-yaw joint for the wheel-base
       pinocchio::JointModelComposite jointComposite(3);
@@ -119,6 +120,7 @@ PinocchioInterface createPinocchioInterface(const std::string& robotUrdfPath, co
       // return pinocchio interface
       return getPinocchioInterfaceFromUrdfFile(robotUrdfPath, jointComposite);
     }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator:
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       // add XY-yaw joint for the wheel-base
       pinocchio::JointModelComposite jointComposite(3);
@@ -161,6 +163,11 @@ ManipulatorModelInfo createManipulatorModelInfo(const PinocchioInterface& interf
       // all states are actuatable
       info.inputDim = info.stateDim;
       info.armDim = info.inputDim - 6;
+      break;
+    }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator: {
+      info.inputDim = info.stateDim;
+      info.armDim = info.stateDim - 3;
       break;
     }
     case ManipulatorModelType::WheelBasedMobileManipulator: {

@@ -76,6 +76,13 @@ auto MobileManipulatorPinocchioMappingTpl<SCALAR>::getPinocchioJointVelocity(con
       vPinocchio << input;
       break;
     }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator: {
+      const auto yaw = state(2);
+      vPinocchio = input;
+      vPinocchio(0) = cos(yaw) * input(0) - sin(yaw) * input(1);
+      vPinocchio(1) = sin(yaw) * input(0) + cos(yaw) * input(1);
+      break;
+    }
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       const auto theta = state(2);
       const auto v = input(0);  // forward velocity in base frame
@@ -108,6 +115,13 @@ auto MobileManipulatorPinocchioMappingTpl<SCALAR>::getOcs2Jacobian(const vector_
     }
     case ManipulatorModelType::FullyActuatedFloatingArmManipulator: {
       return {Jq, Jv};
+    }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator: {
+      Eigen::Matrix<SCALAR, 2, 2> rotation;
+      rotation << cos(state(2)), -sin(state(2)), sin(state(2)), cos(state(2));
+      matrix_t dfdu = Jv;
+      dfdu.template leftCols<2>() = Jv.template leftCols<2>() * rotation;
+      return {Jq, dfdu};
     }
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       matrix_t dfdu(Jv.rows(), modelInfo_.inputDim);

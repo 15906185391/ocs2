@@ -128,6 +128,7 @@ if(BUILD_TESTING)
     )
   endmacro()
 
+  add_ocs2_test(OmnidirectionalMappingTest test/testOmnidirectionalMapping.cpp)
   add_ocs2_test(EnvironmentCollisionTest test/testEnvironmentCollision.cpp)
   add_ocs2_test(SelfCollisionTest test/testSelfCollision.cpp)
   add_ocs2_test(EndEffectorConstraintTest test/testEndEffectorConstraint.cpp)

@@ -44,6 +44,7 @@ enum class ManipulatorModelType {
   WheelBasedMobileManipulator = 1,          // adds actuatable XY-Yaw joints to the model parsed from URDF
   FloatingArmManipulator = 2,               // adds dummy XYZ-RPY joints to the model parsed from URDF
   FullyActuatedFloatingArmManipulator = 3,  // adds actuatable XYZ-RPY joints to the model parsed from URDF
+  OmnidirectionalMobileManipulator = 4,     // planar base with body-frame vx, vy and yaw rate
 };
 
 /**
@@ -80,6 +81,8 @@ static std::string modelTypeEnumToString(ManipulatorModelType manipulatorModelTy
       manipulatorModelTypeString = "fullyActuatedFloatingArmManipulator";
       break;
     }
+    case ManipulatorModelType::OmnidirectionalMobileManipulator:
+      return "omnidirectionalMobileManipulator";
     case ManipulatorModelType::WheelBasedMobileManipulator: {
       manipulatorModelTypeString = "wheelBasedMobileManipulator";
       break;

@@ -1,0 +1,230 @@
+; PSI R1 kitchen. Planar omni base and seven right-arm joints.
+model_information
+{
+  manipulatorModelType 4
+  removeJoints {}
+  baseFrame "base_link"
+  eeFrame "hand2_link_base"
+}
+model_settings
+{
+  usePreComputation               true
+  recompileLibraries              false
+}
+
+; DDP settings
+ddp
+{
+  algorithm                       SLQ
+
+  nThreads                        3
+  threadPriority                  50
+
+  maxNumIterations                1
+  minRelCost                      0.1
+  constraintTolerance             1e-3
+
+  displayInfo                     false
+  displayShortSummary             false
+  checkNumericalStability         false
+  debugPrintRollout               false
+  debugCaching                    false
+
+  AbsTolODE                       1e-5
+  RelTolODE                       1e-3
+  maxNumStepsPerSecond            100000
+  timeStep                        1e-3
+  backwardPassIntegratorType      ODE45
+
+  constraintPenaltyInitialValue   20.0
+  constraintPenaltyIncreaseRate   2.0
+
+  preComputeRiccatiTerms          true
+
+  useFeedbackPolicy               false
+
+  strategy                        LINE_SEARCH
+  lineSearch
+  {
+    minStepLength                 1e-2
+    maxStepLength                 1.0
+    hessianCorrectionStrategy     DIAGONAL_SHIFT
+    hessianCorrectionMultiple     1e-3
+  }
+}
+
+; Rollout settings
+rollout
+{
+  AbsTolODE                       1e-5
+  RelTolODE                       1e-3
+  timeStep                        1e-2
+  integratorType                  ODE45
+  maxNumStepsPerSecond            100000
+  checkNumericalStability         false
+}
+
+; MPC settings
+mpc
+{
+  timeHorizon                     1.0   ; [s]
+  solutionTimeWindow              0.2   ; [s]
+  coldStart                       false
+
+  debugPrint                      false
+
+  mpcDesiredFrequency              10   ; [Hz]
+  mrtDesiredFrequency             100   ; [Hz]
+}
+
+initialState
+{
+  base
+  {
+    omnidirectionalMobileManipulator
+    {
+      (0,0) 0 ; x
+      (1,0) 0 ; y
+      (2,0) 0 ; yaw
+    }
+  }
+  arm
+  {
+      (0,0) -0.76 ; right_arm_joint1
+      (1,0) 0.9 ; right_arm_joint2
+      (2,0) 0 ; right_arm_joint3
+      (3,0) 0.62 ; right_arm_joint4
+      (4,0) 0 ; right_arm_joint5
+      (5,0) -0.18 ; right_arm_joint6
+      (6,0) 0 ; right_arm_joint7
+  }
+}
+inputCost
+{
+ R
+ {
+  base
+  {
+    omnidirectionalMobileManipulator
+    {
+      (0,0) 0.1 ; vx
+      (1,1) 0.1 ; vy
+      (2,2) 0.08 ; wz
+    }
+  }
+  arm
+  {
+      (0,0) 0.025 ; right_arm_joint1
+      (1,1) 0.025 ; right_arm_joint2
+      (2,2) 0.025 ; right_arm_joint3
+      (3,3) 0.025 ; right_arm_joint4
+      (4,4) 0.025 ; right_arm_joint5
+      (5,5) 0.025 ; right_arm_joint6
+      (6,6) 0.025 ; right_arm_joint7
+  }
+ }
+}
+endEffector
+{
+  ; end effector quadratic penalty scaling
+  muPosition  40.0
+  muOrientation  20.0
+}
+
+finalEndEffector
+{
+  muPosition  40.0
+  muOrientation  20.0
+}
+
+selfCollision
+{
+  activate true
+  collisionObjectPairs {}
+  collisionLinkPairs
+  {
+    [0] "right_arm_link5, base_link"
+    [1] "right_arm_link5, body_link2"
+    [2] "right_arm_link5, body_link4"
+    [3] "right_arm_link5, head_link2"
+    [4] "right_arm_link5, left_arm_link5"
+    [5] "right_arm_link5, hand1_link_base"
+    [6] "hand2_link_base, base_link"
+    [7] "hand2_link_base, body_link2"
+    [8] "hand2_link_base, body_link4"
+    [9] "hand2_link_base, head_link2"
+    [10] "hand2_link_base, left_arm_link5"
+    [11] "hand2_link_base, hand1_link_base"
+    [12] "right_arm_link3, body_link4"
+    [13] "hand2_link_base, right_arm_link2"
+  }
+  minimumDistance 0.035
+  mu 0.001
+  delta 0.001
+}
+; Only applied for arm joints: limits parsed from URDF
+jointPositionLimits
+{
+  ; activate constraint
+  activate  true
+
+  ; relaxed log barrier mu
+  mu      0.001
+
+  ; relaxed log barrier delta
+  delta   1e-3
+}
+
+jointVelocityLimits
+{
+  ; relaxed log barrier mu
+  mu      0.01
+
+  ; relaxed log barrier delta
+  delta   1e-3
+
+  lowerBound
+  {
+  base
+  {
+    omnidirectionalMobileManipulator
+    {
+      (0,0) -0.25 ; x
+      (1,0) -0.25 ; y
+      (2,0) -0.45 ; yaw
+    }
+  }
+  arm
+  {
+      (0,0) -0.7 ; right_arm_joint1
+      (1,0) -0.7 ; right_arm_joint2
+      (2,0) -0.7 ; right_arm_joint3
+      (3,0) -0.7 ; right_arm_joint4
+      (4,0) -0.7 ; right_arm_joint5
+      (5,0) -0.7 ; right_arm_joint6
+      (6,0) -0.7 ; right_arm_joint7
+  }
+  }
+  upperBound
+  {
+  base
+  {
+    omnidirectionalMobileManipulator
+    {
+      (0,0) 0.25 ; x
+      (1,0) 0.25 ; y
+      (2,0) 0.45 ; yaw
+    }
+  }
+  arm
+  {
+      (0,0) 0.7 ; right_arm_joint1
+      (1,0) 0.7 ; right_arm_joint2
+      (2,0) 0.7 ; right_arm_joint3
+      (3,0) 0.7 ; right_arm_joint4
+      (4,0) 0.7 ; right_arm_joint5
+      (5,0) 0.7 ; right_arm_joint6
+      (6,0) 0.7 ; right_arm_joint7
+  }
+  }
+}

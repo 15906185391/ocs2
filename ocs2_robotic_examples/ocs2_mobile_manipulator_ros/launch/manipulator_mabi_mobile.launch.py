@@ -1,78 +1,54 @@
-import os
-from launch.substitutions import IfElseSubstitution, LaunchConfiguration
-from launch_ros.parameter_descriptions import ParameterValue
+"""Compatibility entry point for the MABI example and the interactive kitchen."""
 
-import launch
-import launch_ros.actions
+from pathlib import Path
+
 from ament_index_python.packages import get_package_share_directory
+from launch import LaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.conditions import IfCondition
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.substitutions import LaunchConfiguration
+
+
+def start(context):
+    package = Path(get_package_share_directory("ocs2_mobile_manipulator_ros"))
+    kitchen = IfCondition(LaunchConfiguration("demoCloud")).evaluate(context)
+    explicit_model = any(key in context.launch_configurations for key in ("urdfFile", "taskFile"))
+    if kitchen and not explicit_model and LaunchConfiguration("kitchenRobot").perform(context) == "psi_r1":
+        return [
+            IncludeLaunchDescription(PythonLaunchDescriptionSource(str(package / "launch/kitchen.launch.py")))
+        ]
+
+    assets = Path(get_package_share_directory("ocs2_robotic_assets"))
+    config = Path(get_package_share_directory("ocs2_mobile_manipulator")) / "config/mabi_mobile"
+    return [
+        DeclareLaunchArgument(
+            "urdfFile",
+            default_value=str(assets / "resources/mobile_manipulator/mabi_mobile/urdf/mabi_mobile.urdf"),
+        ),
+        DeclareLaunchArgument(
+            "taskFile", default_value=str(config / ("task_environment.info" if kitchen else "task.info"))
+        ),
+        DeclareLaunchArgument(
+            "libFolder", default_value="/tmp/ocs2_mobile_manipulator_auto_generated/mabi_mobile"
+        ),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(str(package / "launch/include/environment.launch.py")),
+            launch_arguments={key: LaunchConfiguration(key) for key in ("urdfFile", "taskFile", "libFolder")}.items(),
+        ),
+    ]
 
 
 def generate_launch_description():
-    package = get_package_share_directory("ocs2_mobile_manipulator_ros")
-    demo = LaunchConfiguration("demoCloud")
-    ld = launch.LaunchDescription([
-        launch.actions.DeclareLaunchArgument('demoCloud', default_value='false', description='Simulated furnished kitchen with a hand-movable cart'),
-        launch.actions.DeclareLaunchArgument('use_sim_time', default_value='false'),
-        launch_ros.actions.SetParameter(name='use_sim_time', value=launch.substitutions.LaunchConfiguration('use_sim_time')),
-        launch.actions.DeclareLaunchArgument('onlineMapConfig', default_value=os.path.join(
-            get_package_share_directory('ocs2_mobile_manipulator_ros'), 'config', 'online_map.yaml')),
-        launch.actions.DeclareLaunchArgument(
-            name='rviz',
-            default_value='true'
-        ),
-        launch.actions.DeclareLaunchArgument(
-            name='debug',
-            default_value='false'
-        ),
-        launch.actions.DeclareLaunchArgument(
-            name='urdfFile',
-            default_value=get_package_share_directory(
-                'ocs2_robotic_assets') + '/resources/mobile_manipulator/mabi_mobile/urdf/mabi_mobile.urdf'
-        ),
-        launch.actions.DeclareLaunchArgument(
-            name='taskFile',
-            default_value=[get_package_share_directory('ocs2_mobile_manipulator') + '/config/mabi_mobile/',
-                           IfElseSubstitution(demo, 'task_environment.info', 'task.info')]
-        ),
-        launch.actions.DeclareLaunchArgument(
-            name='libFolder',
-            default_value='/tmp/ocs2_mobile_manipulator_auto_generated/mabi_mobile'
-        ),
-        launch.actions.DeclareLaunchArgument('onlineEnvironment', default_value=demo),
-        launch.actions.DeclareLaunchArgument('rvizconfig', default_value=IfElseSubstitution(demo,
-            os.path.join(package, 'rviz', 'kitchen.rviz'), os.path.join(package, 'rviz', 'mobile_manipulator.rviz'))),
-        launch.actions.DeclareLaunchArgument('cloudTopic', default_value='/environment/points'),
-        launch.actions.DeclareLaunchArgument('mapUpdateMode', default_value='snapshot'),
-        launch_ros.actions.Node(
-            package='ocs2_mobile_manipulator_ros', executable='local_esdf_mapper.py',
-            condition=launch.conditions.IfCondition(launch.substitutions.LaunchConfiguration('onlineEnvironment')),
-            parameters=[launch.substitutions.LaunchConfiguration('onlineMapConfig'), {'cloud_topic': launch.substitutions.LaunchConfiguration('cloudTopic'),
-                         'kitchen_scene': ParameterValue(demo, value_type=bool),
-                         'update_mode': IfElseSubstitution(demo, 'snapshot', LaunchConfiguration('mapUpdateMode'))}]),
-        launch_ros.actions.Node(
-            package='ocs2_mobile_manipulator_ros', executable='kitchen_scene.py',
-            condition=launch.conditions.IfCondition(launch.substitutions.LaunchConfiguration('demoCloud')),
-            parameters=[{'cloud_topic': launch.substitutions.LaunchConfiguration('cloudTopic')}]),
-        launch.actions.DeclareLaunchArgument('environmentFile', default_value=''),
-        launch.actions.IncludeLaunchDescription(
-            launch.launch_description_sources.PythonLaunchDescriptionSource(
-                os.path.join(get_package_share_directory(
-                    'ocs2_mobile_manipulator_ros'), 'launch/include/mobile_manipulator.launch.py')
+    return LaunchDescription(
+        [
+            DeclareLaunchArgument("demoCloud", default_value="false"),
+            DeclareLaunchArgument(
+                "kitchenRobot",
+                default_value="psi_r1",
+                choices=["psi_r1", "mabi_mobile"],
+                description="Robot for the kitchen demo when no taskFile or urdfFile is supplied",
             ),
-            launch_arguments={
-                'rviz': launch.substitutions.LaunchConfiguration('rviz'),
-                'debug': launch.substitutions.LaunchConfiguration('debug'),
-                'urdfFile': launch.substitutions.LaunchConfiguration('urdfFile'),
-                'onlineMapConfig': launch.substitutions.LaunchConfiguration('onlineMapConfig'),
-                'onlineEnvironment': launch.substitutions.LaunchConfiguration('onlineEnvironment'),
-                'environmentFile': launch.substitutions.LaunchConfiguration('environmentFile'),
-                'taskFile': launch.substitutions.LaunchConfiguration('taskFile'),
-                'libFolder': launch.substitutions.LaunchConfiguration('libFolder')
-            }.items()
-        )
-    ])
-    return ld
-
-
-if __name__ == '__main__':
-    generate_launch_description()
+            OpaqueFunction(function=start),
+        ]
+    )
