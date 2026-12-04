@@ -181,21 +181,16 @@ void MobileManipulatorDummyVisualization::publishObservation(
 void MobileManipulatorDummyVisualization::publishTargetTrajectories(
     const rclcpp::Time& timeStamp,
     const TargetTrajectories& targetTrajectories) {
-  // publish command transform
-  const Eigen::Vector3d eeDesiredPosition =
-      targetTrajectories.stateTrajectory.back().head(3);
-  Eigen::Quaterniond eeDesiredOrientation;
-  eeDesiredOrientation.coeffs() =
-      targetTrajectories.stateTrajectory.back().tail(4);
-  geometry_msgs::msg::TransformStamped command_tf;
-  command_tf.header.stamp = timeStamp;
-  command_tf.header.frame_id = "world";
-  command_tf.child_frame_id = "command";
-  command_tf.transform.translation =
-      ros_msg_helpers::getVectorMsg(eeDesiredPosition);
-  command_tf.transform.rotation =
-      ros_msg_helpers::getOrientationMsg(eeDesiredOrientation);
-  tfBroadcaster_.sendTransform(command_tf);
+  const auto& target = targetTrajectories.stateTrajectory.back();
+  for (int offset = 0; offset < target.size(); offset += 7) {
+    geometry_msgs::msg::TransformStamped command;
+    command.header.stamp = timeStamp;
+    command.header.frame_id = "world";
+    command.child_frame_id = offset == 0 ? "command" : "command_left";
+    command.transform.translation = ros_msg_helpers::getVectorMsg(target.segment<3>(offset));
+    command.transform.rotation = ros_msg_helpers::getOrientationMsg(Eigen::Quaterniond(target.segment<4>(offset + 3)));
+    tfBroadcaster_.sendTransform(command);
+  }
 }
 
 /******************************************************************************************************/
@@ -222,11 +217,16 @@ void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
 
   std::vector<geometry_msgs::msg::Point> endEffectorTrajectory;
   endEffectorTrajectory.reserve(mpcStateTrajectory.size());
+  std::vector<geometry_msgs::msg::Point> secondTrajectory;
+  const auto secondIndex = modelInfo_.secondEeFrame.empty() ? model.nframes : model.getFrameId(modelInfo_.secondEeFrame);
   const auto eeIndex = model.getBodyId(modelInfo_.eeFrame);
   std::for_each(mpcStateTrajectory.begin(), mpcStateTrajectory.end(),
                 [&](const Eigen::VectorXd& state) {
                   pinocchio::forwardKinematics(model, data, state);
                   pinocchio::updateFramePlacements(model, data);
+                  if (secondIndex < model.nframes) {
+                    secondTrajectory.push_back(ros_msg_helpers::getPointMsg(data.oMf[secondIndex].translation()));
+                  }
                   const vector_t eePosition = data.oMf[eeIndex].translation();
                   endEffectorTrajectory.push_back(
                       ros_msg_helpers::getPointMsg(eePosition));
@@ -235,6 +235,11 @@ void MobileManipulatorDummyVisualization::publishOptimizedTrajectory(
   markerArray.markers.emplace_back(ros_msg_helpers::getLineMsg(
       std::move(endEffectorTrajectory), toolColor, trajectoryLineWidth));
   markerArray.markers.back().ns = "EE Trajectory";
+
+  if (!secondTrajectory.empty()) {
+    markerArray.markers.emplace_back(ros_msg_helpers::getLineMsg(std::move(secondTrajectory), {0.90, 0.45, 0.76}, trajectoryLineWidth));
+    markerArray.markers.back().ns = "Left EE Trajectory";
+  }
 
   // Extract base pose from state
   std::for_each(mpcStateTrajectory.begin(), mpcStateTrajectory.end(),
@@ -288,21 +293,31 @@ void MobileManipulatorDummyVisualization::publishObservedPaths(
   auto& data = pinocchioInterface_.getData();
   pinocchio::forwardKinematics(model, data, observation.state);
   const auto tool = pinocchio::updateFramePlacement(model, data, model.getBodyId(modelInfo_.eeFrame)).translation();
+  geometry_msgs::msg::Point secondTool;
+  if (!modelInfo_.secondEeFrame.empty()) {
+    const auto frame = model.getFrameId(modelInfo_.secondEeFrame);
+    secondTool = ros_msg_helpers::getPointMsg(pinocchio::updateFramePlacement(model, data, frame).translation());
+  }
   observedPath_.push_back({observation.time, ros_msg_helpers::getPointMsg(getBasePosition(observation.state, modelInfo_)),
-                           ros_msg_helpers::getPointMsg(tool)});
+                           ros_msg_helpers::getPointMsg(tool), secondTool});
 
-  std::vector<geometry_msgs::msg::Point> base, wrist;
+  std::vector<geometry_msgs::msg::Point> base, wrist, secondWrist;
   base.reserve(observedPath_.size());
   wrist.reserve(observedPath_.size());
   for (const auto& sample : observedPath_) {
     base.push_back(sample.base);
     wrist.push_back(sample.tool);
+    if (!modelInfo_.secondEeFrame.empty()) secondWrist.push_back(sample.secondTool);
   }
   visualization_msgs::msg::MarkerArray paths;
   paths.markers.push_back(ros_msg_helpers::getLineMsg(std::move(base), {0.98, 0.80, 0.56}, 0.012));
   paths.markers.back().ns = "Observed base";
   paths.markers.push_back(ros_msg_helpers::getLineMsg(std::move(wrist), {0.60, 0.83, 0.96}, 0.012));
   paths.markers.back().ns = "Observed tool";
+  if (!secondWrist.empty()) {
+    paths.markers.push_back(ros_msg_helpers::getLineMsg(std::move(secondWrist), {0.96, 0.72, 0.86}, 0.012));
+    paths.markers.back().ns = "Observed left tool";
+  }
   assignHeader(paths.markers.begin(), paths.markers.end(), ros_msg_helpers::getHeaderMsg("world", timeStamp));
   observedPathPublisher_->publish(paths);
 }

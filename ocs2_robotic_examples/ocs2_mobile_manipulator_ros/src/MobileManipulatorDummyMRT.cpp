@@ -89,19 +89,24 @@ int main(int argc, char** argv) {
   initObservation.time = 0.0;
 
   // initial command
+  const auto& info = interface.getManipulatorModelInfo();
   vector_t initTarget(7);
   initTarget.head(3) << 1, 0, 1;
   initTarget.tail(4) << Eigen::Quaternion<scalar_t>(1, 0, 0, 0).coeffs();
   const bool online = node->declare_parameter<bool>("onlineEnvironment", false);
-  if (!node->declare_parameter<std::string>("environmentFile", "").empty() || online) {
+  if (!node->declare_parameter<std::string>("environmentFile", "").empty() || online || !info.secondEeFrame.empty()) {
     // Wait for a user goal at the actual tool pose in the obstacle scene.
     auto kinematics = interface.getPinocchioInterface();
     const auto& model = kinematics.getModel();
     auto& data = kinematics.getData();
     pinocchio::framesForwardKinematics(model, data, initObservation.state);
-    const auto& tool = data.oMf[model.getFrameId(interface.getManipulatorModelInfo().eeFrame)];
-    initTarget.head<3>() = tool.translation();
-    initTarget.tail<4>() = Eigen::Quaterniond(tool.rotation()).coeffs();
+    std::vector<std::string> frames{info.eeFrame};
+    if (!info.secondEeFrame.empty()) frames.push_back(info.secondEeFrame);
+    initTarget.resize(7 * frames.size());
+    for (size_t i = 0; i < frames.size(); ++i) {
+      const auto& tool = data.oMf[model.getFrameId(frames[i])];
+      initTarget.segment<7>(7 * i) << tool.translation(), Eigen::Quaterniond(tool.rotation()).coeffs();
+    }
   }
   const vector_t zeroInput =
       vector_t::Zero(interface.getManipulatorModelInfo().inputDim);

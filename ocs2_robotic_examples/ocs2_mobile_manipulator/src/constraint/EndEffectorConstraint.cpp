@@ -39,8 +39,9 @@ namespace mobile_manipulator {
 /******************************************************************************************************/
 /******************************************************************************************************/
 EndEffectorConstraint::EndEffectorConstraint(const EndEffectorKinematics<scalar_t>& endEffectorKinematics,
-                                             const ReferenceManager& referenceManager)
+                                             const ReferenceManager& referenceManager, size_t poseOffset)
     : StateConstraint(ConstraintOrder::Linear),
+      poseOffset_(poseOffset),
       endEffectorKinematicsPtr_(endEffectorKinematics.clone()),
       referenceManagerPtr_(&referenceManager) {
   if (endEffectorKinematics.getIds().size() != 1) {
@@ -120,14 +121,14 @@ auto EndEffectorConstraint::interpolateEndEffectorPose(scalar_t time) const -> s
 
     const auto& lhs = stateTrajectory[index];
     const auto& rhs = stateTrajectory[index + 1];
-    const quaternion_t q_lhs(lhs.tail<4>());
-    const quaternion_t q_rhs(rhs.tail<4>());
+    const quaternion_t q_lhs(lhs.segment<4>(poseOffset_ + 3));
+    const quaternion_t q_rhs(rhs.segment<4>(poseOffset_ + 3));
 
-    position = alpha * lhs.head<3>() + (1.0 - alpha) * rhs.head<3>();
+    position = alpha * lhs.segment<3>(poseOffset_) + (1.0 - alpha) * rhs.segment<3>(poseOffset_);
     orientation = q_lhs.slerp((1.0 - alpha), q_rhs);
   } else {  // stateTrajectory.size() == 1
-    position = stateTrajectory.front().head<3>();
-    orientation = quaternion_t(stateTrajectory.front().tail<4>());
+    position = stateTrajectory.front().segment<3>(poseOffset_);
+    orientation = quaternion_t(stateTrajectory.front().segment<4>(poseOffset_ + 3));
   }
 
   return {position, orientation};

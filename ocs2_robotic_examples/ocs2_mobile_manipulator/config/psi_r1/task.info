@@ -1,10 +1,11 @@
-; PSI R1 kitchen. Planar omni base and seven right-arm joints.
+; PSI R1 kitchen. Omnidirectional base, four body joints and two seven-axis arms.
 model_information
 {
   manipulatorModelType 4
   removeJoints {}
   baseFrame "base_link"
   eeFrame "hand2_link_base"
+  secondEeFrame "hand1_link_base"
 }
 model_settings
 {
@@ -15,7 +16,7 @@ model_settings
 ; DDP settings
 ddp
 {
-  algorithm                       SLQ
+  algorithm                       ILQR
 
   nThreads                        3
   threadPriority                  50
@@ -34,7 +35,7 @@ ddp
   RelTolODE                       1e-3
   maxNumStepsPerSecond            100000
   timeStep                        1e-3
-  backwardPassIntegratorType      ODE45
+  backwardPassIntegratorType      RK4
 
   constraintPenaltyInitialValue   20.0
   constraintPenaltyIncreaseRate   2.0
@@ -58,8 +59,8 @@ rollout
 {
   AbsTolODE                       1e-5
   RelTolODE                       1e-3
-  timeStep                        1e-2
-  integratorType                  ODE45
+  timeStep                        0.02
+  integratorType                  RK4
   maxNumStepsPerSecond            100000
   checkNumericalStability         false
 }
@@ -90,13 +91,24 @@ initialState
   }
   arm
   {
-      (0,0) -0.76 ; right_arm_joint1
-      (1,0) 0.9 ; right_arm_joint2
-      (2,0) 0 ; right_arm_joint3
-      (3,0) 0.62 ; right_arm_joint4
-      (4,0) 0 ; right_arm_joint5
-      (5,0) -0.18 ; right_arm_joint6
-      (6,0) 0 ; right_arm_joint7
+      (0,0) -0.45 ; ankle_pitch_joint
+      (1,0) 0.9 ; knee_pitch_joint
+      (2,0) -0.45 ; torso_pitch_joint
+      (3,0) 0 ; torso_yaw_joint
+      (4,0) 1.28 ; left_arm_joint1
+      (5,0) -1.12 ; left_arm_joint2
+      (6,0) 0 ; left_arm_joint3
+      (7,0) -0.55 ; left_arm_joint4
+      (8,0) 0 ; left_arm_joint5
+      (9,0) 0 ; left_arm_joint6
+      (10,0) 0 ; left_arm_joint7
+      (11,0) -0.76 ; right_arm_joint1
+      (12,0) 0.9 ; right_arm_joint2
+      (13,0) 0 ; right_arm_joint3
+      (14,0) 0.62 ; right_arm_joint4
+      (15,0) 0 ; right_arm_joint5
+      (16,0) -0.18 ; right_arm_joint6
+      (17,0) 0 ; right_arm_joint7
   }
 }
 inputCost
@@ -114,13 +126,24 @@ inputCost
   }
   arm
   {
-      (0,0) 0.025 ; right_arm_joint1
-      (1,1) 0.025 ; right_arm_joint2
-      (2,2) 0.025 ; right_arm_joint3
-      (3,3) 0.025 ; right_arm_joint4
-      (4,4) 0.025 ; right_arm_joint5
-      (5,5) 0.025 ; right_arm_joint6
-      (6,6) 0.025 ; right_arm_joint7
+      (0,0) 0.12 ; ankle_pitch_joint
+      (1,1) 0.12 ; knee_pitch_joint
+      (2,2) 0.1 ; torso_pitch_joint
+      (3,3) 0.08 ; torso_yaw_joint
+      (4,4) 0.025 ; left_arm_joint1
+      (5,5) 0.025 ; left_arm_joint2
+      (6,6) 0.025 ; left_arm_joint3
+      (7,7) 0.025 ; left_arm_joint4
+      (8,8) 0.025 ; left_arm_joint5
+      (9,9) 0.025 ; left_arm_joint6
+      (10,10) 0.025 ; left_arm_joint7
+      (11,11) 0.025 ; right_arm_joint1
+      (12,12) 0.025 ; right_arm_joint2
+      (13,13) 0.025 ; right_arm_joint3
+      (14,14) 0.025 ; right_arm_joint4
+      (15,15) 0.025 ; right_arm_joint5
+      (16,16) 0.025 ; right_arm_joint6
+      (17,17) 0.025 ; right_arm_joint7
   }
  }
 }
@@ -157,6 +180,16 @@ selfCollision
     [11] "hand2_link_base, hand1_link_base"
     [12] "right_arm_link3, body_link4"
     [13] "hand2_link_base, right_arm_link2"
+    [14] "left_arm_link5, base_link"
+    [15] "left_arm_link5, body_link2"
+    [16] "left_arm_link5, body_link4"
+    [17] "left_arm_link5, head_link2"
+    [18] "hand1_link_base, base_link"
+    [19] "hand1_link_base, body_link2"
+    [20] "hand1_link_base, body_link4"
+    [21] "hand1_link_base, head_link2"
+    [22] "hand1_link_base, left_arm_link2"
+    [23] "left_arm_link3, body_link4"
   }
   minimumDistance 0.035
   mu 0.001
@@ -196,13 +229,24 @@ jointVelocityLimits
   }
   arm
   {
-      (0,0) -0.7 ; right_arm_joint1
-      (1,0) -0.7 ; right_arm_joint2
-      (2,0) -0.7 ; right_arm_joint3
-      (3,0) -0.7 ; right_arm_joint4
-      (4,0) -0.7 ; right_arm_joint5
-      (5,0) -0.7 ; right_arm_joint6
-      (6,0) -0.7 ; right_arm_joint7
+      (0,0) -0.35 ; ankle_pitch_joint
+      (1,0) -0.35 ; knee_pitch_joint
+      (2,0) -0.35 ; torso_pitch_joint
+      (3,0) -0.35 ; torso_yaw_joint
+      (4,0) -0.7 ; left_arm_joint1
+      (5,0) -0.7 ; left_arm_joint2
+      (6,0) -0.7 ; left_arm_joint3
+      (7,0) -0.7 ; left_arm_joint4
+      (8,0) -0.7 ; left_arm_joint5
+      (9,0) -0.7 ; left_arm_joint6
+      (10,0) -0.7 ; left_arm_joint7
+      (11,0) -0.7 ; right_arm_joint1
+      (12,0) -0.7 ; right_arm_joint2
+      (13,0) -0.7 ; right_arm_joint3
+      (14,0) -0.7 ; right_arm_joint4
+      (15,0) -0.7 ; right_arm_joint5
+      (16,0) -0.7 ; right_arm_joint6
+      (17,0) -0.7 ; right_arm_joint7
   }
   }
   upperBound
@@ -218,13 +262,24 @@ jointVelocityLimits
   }
   arm
   {
-      (0,0) 0.7 ; right_arm_joint1
-      (1,0) 0.7 ; right_arm_joint2
-      (2,0) 0.7 ; right_arm_joint3
-      (3,0) 0.7 ; right_arm_joint4
-      (4,0) 0.7 ; right_arm_joint5
-      (5,0) 0.7 ; right_arm_joint6
-      (6,0) 0.7 ; right_arm_joint7
+      (0,0) 0.35 ; ankle_pitch_joint
+      (1,0) 0.35 ; knee_pitch_joint
+      (2,0) 0.35 ; torso_pitch_joint
+      (3,0) 0.35 ; torso_yaw_joint
+      (4,0) 0.7 ; left_arm_joint1
+      (5,0) 0.7 ; left_arm_joint2
+      (6,0) 0.7 ; left_arm_joint3
+      (7,0) 0.7 ; left_arm_joint4
+      (8,0) 0.7 ; left_arm_joint5
+      (9,0) 0.7 ; left_arm_joint6
+      (10,0) 0.7 ; left_arm_joint7
+      (11,0) 0.7 ; right_arm_joint1
+      (12,0) 0.7 ; right_arm_joint2
+      (13,0) 0.7 ; right_arm_joint3
+      (14,0) 0.7 ; right_arm_joint4
+      (15,0) 0.7 ; right_arm_joint5
+      (16,0) 0.7 ; right_arm_joint6
+      (17,0) 0.7 ; right_arm_joint7
   }
   }
 }

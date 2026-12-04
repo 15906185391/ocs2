@@ -49,6 +49,12 @@ class TargetTrajectoriesInteractiveMarker final {
       const Eigen::Vector3d& position, const Eigen::Quaterniond& orientation,
       const SystemObservation& observation)>;
 
+  using NamedGoalCallback = std::function<TargetTrajectories(
+      const std::string&, const Eigen::Vector3d&, const Eigen::Quaterniond&, const SystemObservation&)>;
+  TargetTrajectoriesInteractiveMarker(const rclcpp::Node::SharedPtr& node, const std::string& topicPrefix,
+                                      NamedGoalCallback callback);
+  void addGoal(const std::string& name, const std::string& description, const geometry_msgs::msg::Pose& pose);
+
   /**
    * Constructor
    *
@@ -83,7 +89,7 @@ class TargetTrajectoriesInteractiveMarker final {
   interactive_markers::MenuHandler menuHandler_;
   interactive_markers::InteractiveMarkerServer server_;
 
-  GaolPoseToTargetTrajectories gaolPoseToTargetTrajectories_;
+  NamedGoalCallback goalCallback_;
 
   std::unique_ptr<TargetTrajectoriesRosPublisher>
       targetTrajectoriesPublisherPtr_;

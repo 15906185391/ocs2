@@ -27,7 +27,9 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  ******************************************************************************/
 
-#include <optional>
+#include <boost/property_tree/info_parser.hpp>
+#include <rclcpp/wait_for_message.hpp>
+#include <ocs2_msgs/msg/mpc_flattened_controller.hpp>
 #include <tf2_ros/buffer.hpp>
 #include <tf2_ros/transform_listener.hpp>
 
@@ -35,56 +37,61 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using namespace ocs2;
 
-/**
- * Converts the pose of the interactive marker to TargetTrajectories.
- */
-TargetTrajectories goalPoseToTargetTrajectories(
-    const Eigen::Vector3d& position, const Eigen::Quaterniond& orientation,
-    const SystemObservation& observation) {
-  // time trajectory
-  const scalar_array_t timeTrajectory{observation.time};
-  // state trajectory: 3 + 4 for desired position vector and orientation
-  // quaternion
-  const vector_t target =
-      (vector_t(7) << position, orientation.coeffs()).finished();
-  const vector_array_t stateTrajectory{target};
-  // input trajectory
-  const vector_array_t inputTrajectory{
-      vector_t::Zero(observation.input.size())};
-
-  return {timeTrajectory, stateTrajectory, inputTrajectory};
-}
-
 int main(int argc, char* argv[]) {
   const std::string robotName = "mobile_manipulator";
   rclcpp::init(argc, argv);
   rclcpp::Node::SharedPtr node =
       rclcpp::Node::make_shared(robotName + "_target");
 
-  const auto frame = node->declare_parameter<std::string>("initialGoalFrame", "");
-  std::optional<geometry_msgs::msg::Pose> initialPose;
-  if (!frame.empty()) {
+  const auto initialFrame = node->declare_parameter<std::string>("initialGoalFrame", "");
+  vector_t accepted(7);
+  accepted << 0, 0, 1, 0, 0, 0, 1;
+  const auto taskFile = node->declare_parameter<std::string>("taskFile", "");
+  boost::property_tree::ptree config;
+  if (!taskFile.empty()) boost::property_tree::read_info(taskFile, config);
+  if (!config.get<std::string>("model_information.secondEeFrame", "").empty()) {
+    // Seed from the committed reference, including when RViz targets are restarted mid-motion.
+    // Measured TF can differ from this reference under collision costs.
+    ocs2_msgs::msg::MpcFlattenedController policy;
+    if (!rclcpp::wait_for_message(policy, node, robotName + "_mpc_policy")) return 0;
+    const auto& waypoints = policy.plan_target_trajectories.state_trajectory;
+    if (waypoints.empty() || (waypoints.back().value.size() != 7 && waypoints.back().value.size() != 14)) {
+      throw std::runtime_error("Expected one or two palm poses from MPC");
+    }
+    const auto& values = waypoints.back().value;
+    accepted = Eigen::Map<const Eigen::VectorXf>(values.data(), values.size()).cast<double>();
+  } else if (!initialFrame.empty()) {
     tf2_ros::Buffer buffer(node->get_clock());
     tf2_ros::TransformListener listener(buffer, node, true);
-    while (rclcpp::ok() && !buffer.canTransform("world", frame, tf2::TimePointZero, tf2::durationFromSec(0.25))) {
-      RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 5000, "Waiting for goal frame %s", frame.c_str());
+    while (rclcpp::ok() && !buffer.canTransform("world", initialFrame, tf2::TimePointZero, tf2::durationFromSec(0.25))) {
+      RCLCPP_INFO_THROTTLE(node->get_logger(), *node->get_clock(), 5000, "Waiting for %s", initialFrame.c_str());
     }
-    if (!rclcpp::ok()) {
-      return 0;
-    }
-    const auto tf = buffer.lookupTransform("world", frame, tf2::TimePointZero).transform;
-    initialPose.emplace();
-    initialPose->position.x = tf.translation.x;
-    initialPose->position.y = tf.translation.y;
-    initialPose->position.z = tf.translation.z;
-    initialPose->orientation = tf.rotation;
+    if (!rclcpp::ok()) return 0;
+    const auto tf = buffer.lookupTransform("world", initialFrame, tf2::TimePointZero).transform;
+    accepted << tf.translation.x, tf.translation.y, tf.translation.z,
+        tf.rotation.x, tf.rotation.y, tf.rotation.z, tf.rotation.w;
   }
-  TargetTrajectoriesInteractiveMarker targetPoseCommand(
-      node, robotName, &goalPoseToTargetTrajectories);
-  if (initialPose) {
-    targetPoseCommand.setGoalPose(*initialPose);
+
+  // One server serializes menu selections. The other palm keeps its last committed target.
+  TargetTrajectoriesInteractiveMarker markers(node, robotName,
+      [&](const std::string& name, const Eigen::Vector3d& position, const Eigen::Quaterniond& orientation,
+          const SystemObservation& observation) {
+        accepted.segment<7>(name == "Goal" ? 0 : 7) << position, orientation.coeffs();
+        return TargetTrajectories({observation.time}, {accepted}, {vector_t::Zero(observation.input.size())});
+      });
+  for (int offset = 0; offset < accepted.size(); offset += 7) {
+    geometry_msgs::msg::Pose pose;
+    pose.position.x = accepted[offset];
+    pose.position.y = accepted[offset + 1];
+    pose.position.z = accepted[offset + 2];
+    pose.orientation.x = accepted[offset + 3];
+    pose.orientation.y = accepted[offset + 4];
+    pose.orientation.z = accepted[offset + 5];
+    pose.orientation.w = accepted[offset + 6];
+    const auto description = accepted.size() == 7 ? "Right click to send command" : (offset == 0 ? "Right palm" : "Left palm");
+    markers.addGoal(offset == 0 ? "Goal" : "LeftGoal", description, pose);
   }
-  targetPoseCommand.publishInteractiveMarker();
+  markers.publishInteractiveMarker();
 
   // Successful exit
   return 0;

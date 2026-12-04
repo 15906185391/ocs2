@@ -67,6 +67,37 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 namespace ocs2 {
 namespace mobile_manipulator {
 
+namespace {
+class DualPalmReferenceManager final : public ReferenceManager {
+ public:
+  void setTargetTrajectories(const TargetTrajectories& target) override {
+    validate(target);
+    ReferenceManager::setTargetTrajectories(target);
+  }
+  void setTargetTrajectories(TargetTrajectories&& target) override {
+    validate(target);
+    ReferenceManager::setTargetTrajectories(std::move(target));
+  }
+
+ private:
+  static void validate(const TargetTrajectories& target) {
+    if (target.stateTrajectory.empty() || target.timeTrajectory.size() != target.stateTrajectory.size()) {
+      throw std::invalid_argument("Expected a timestamp for each dual-palm waypoint");
+    }
+    for (const auto& state : target.stateTrajectory) {
+      if (state.size() != 14 || !state.allFinite()) {
+        throw std::invalid_argument("Expected two palm poses (14 finite coordinates per waypoint)");
+      }
+      for (int i = 3; i < 14; i += 7) {
+        if (std::abs(state.segment<4>(i).norm() - 1.0) > 1e-3) {
+          throw std::invalid_argument("Expected a unit quaternion for each palm target");
+        }
+      }
+    }
+  }
+};
+}  // namespace
+
 /******************************************************************************************************/
 /******************************************************************************************************/
 /******************************************************************************************************/
@@ -127,6 +158,7 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
   // ManipulatorModelInfo
   manipulatorModelInfo_ = mobile_manipulator::createManipulatorModelInfo(*pinocchioInterfacePtr_, modelType, baseFrame, eeFrame);
 
+  manipulatorModelInfo_.secondEeFrame = pt.get<std::string>("model_information.secondEeFrame", "");
   bool usePreComputation = true;
   bool recompileLibraries = true;
   std::cerr << "\n #### Model Settings:";
@@ -159,7 +191,9 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
   mpcSettings_ = mpc::loadSettings(taskFile, "mpc");
 
   // Reference Manager
-  referenceManagerPtr_.reset(new ReferenceManager);
+  referenceManagerPtr_ = manipulatorModelInfo_.secondEeFrame.empty()
+                             ? std::make_shared<ReferenceManager>()
+                             : std::make_shared<DualPalmReferenceManager>();
 
   /*
    * Optimal control problem
@@ -171,10 +205,19 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
   // joint limits constraint
   problem_.softConstraintPtr->add("jointLimits", getJointLimitSoftConstraint(*pinocchioInterfacePtr_, taskFile));
   // end-effector state constraint
-  problem_.stateSoftConstraintPtr->add("endEffector", getEndEffectorConstraint(*pinocchioInterfacePtr_, taskFile, "endEffector",
-                                                                               usePreComputation, libraryFolder, recompileLibraries));
-  problem_.finalSoftConstraintPtr->add("finalEndEffector", getEndEffectorConstraint(*pinocchioInterfacePtr_, taskFile, "finalEndEffector",
-                                                                                    usePreComputation, libraryFolder, recompileLibraries));
+  const auto addTool = [&](const std::string& frame, size_t offset, const std::string& suffix) {
+    if (!pinocchioInterfacePtr_->getModel().existFrame(frame)) {
+      throw std::invalid_argument("Unknown end effector frame: " + frame);
+    }
+    problem_.stateSoftConstraintPtr->add("endEffector" + suffix, getEndEffectorConstraint(
+        *pinocchioInterfacePtr_, taskFile, "endEffector", usePreComputation, libraryFolder, recompileLibraries, frame, offset));
+    problem_.finalSoftConstraintPtr->add("finalEndEffector" + suffix, getEndEffectorConstraint(
+        *pinocchioInterfacePtr_, taskFile, "finalEndEffector", usePreComputation, libraryFolder, recompileLibraries, frame, offset));
+  };
+  addTool(eeFrame, 0, "");
+  if (!manipulatorModelInfo_.secondEeFrame.empty()) {
+    addTool(manipulatorModelInfo_.secondEeFrame, 7, "Second");
+  }
   // self-collision avoidance constraint
   bool activateSelfCollision = true;
   loadData::loadPtreeValue(pt, activateSelfCollision, "selfCollision.activate", true);
@@ -270,10 +313,9 @@ std::unique_ptr<StateInputCost> MobileManipulatorInterface::getQuadraticInputCos
 std::unique_ptr<StateCost> MobileManipulatorInterface::getEndEffectorConstraint(const PinocchioInterface& pinocchioInterface,
                                                                                 const std::string& taskFile, const std::string& prefix,
                                                                                 bool usePreComputation, const std::string& libraryFolder,
-                                                                                bool recompileLibraries) {
+                                                                                bool recompileLibraries, const std::string& frame, size_t poseOffset) {
   scalar_t muPosition = 1.0;
   scalar_t muOrientation = 1.0;
-  const std::string name = "WRIST_2";
 
   boost::property_tree::ptree pt;
   boost::property_tree::read_info(taskFile, pt);
@@ -290,14 +332,14 @@ std::unique_ptr<StateCost> MobileManipulatorInterface::getEndEffectorConstraint(
   std::unique_ptr<StateConstraint> constraint;
   if (usePreComputation) {
     MobileManipulatorPinocchioMapping pinocchioMapping(manipulatorModelInfo_);
-    PinocchioEndEffectorKinematics eeKinematics(pinocchioInterface, pinocchioMapping, {manipulatorModelInfo_.eeFrame});
-    constraint.reset(new EndEffectorConstraint(eeKinematics, *referenceManagerPtr_));
+    PinocchioEndEffectorKinematics eeKinematics(pinocchioInterface, pinocchioMapping, {frame});
+    constraint.reset(new EndEffectorConstraint(eeKinematics, *referenceManagerPtr_, poseOffset));
   } else {
     MobileManipulatorPinocchioMappingCppAd pinocchioMappingCppAd(manipulatorModelInfo_);
-    PinocchioEndEffectorKinematicsCppAd eeKinematics(pinocchioInterface, pinocchioMappingCppAd, {manipulatorModelInfo_.eeFrame},
+    PinocchioEndEffectorKinematicsCppAd eeKinematics(pinocchioInterface, pinocchioMappingCppAd, {frame},
                                                      manipulatorModelInfo_.stateDim, manipulatorModelInfo_.inputDim,
-                                                     "end_effector_kinematics", libraryFolder, recompileLibraries, false);
-    constraint.reset(new EndEffectorConstraint(eeKinematics, *referenceManagerPtr_));
+                                                     poseOffset == 0 ? "end_effector_kinematics" : "end_effector_kinematics_" + frame, libraryFolder, recompileLibraries, false);
+    constraint.reset(new EndEffectorConstraint(eeKinematics, *referenceManagerPtr_, poseOffset));
   }
 
   std::vector<std::unique_ptr<PenaltyBase>> penaltyArray(6);

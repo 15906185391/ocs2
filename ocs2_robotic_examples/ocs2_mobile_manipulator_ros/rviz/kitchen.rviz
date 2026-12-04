@@ -36,7 +36,7 @@ Visualization Manager:
       Name: End-effector goal
       Enabled: true
       Interactive Markers Namespace: /mobile_manipulator/goal_marker
-      Show Descriptions: false
+      Show Descriptions: true
     - Class: rviz_default_plugins/MarkerArray
       Name: Cart velocity and voxels
       Enabled: true

@@ -75,6 +75,7 @@ class MobileManipulatorDummyVisualization final : public DummyObserver {
     scalar_t time;
     geometry_msgs::msg::Point base;
     geometry_msgs::msg::Point tool;
+    geometry_msgs::msg::Point secondTool;
   };
   std::deque<PathSample> observedPath_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr observedPathPublisher_;

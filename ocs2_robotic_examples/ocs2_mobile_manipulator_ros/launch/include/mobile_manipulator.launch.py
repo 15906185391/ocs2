@@ -134,6 +134,7 @@ def generate_launch_description():
             prefix=LaunchConfiguration('terminal_prefix'),
             output='screen',
             parameters=[{'interactiveMarkerNamespace': 'mobile_manipulator/goal_marker',
+                         'taskFile': LaunchConfiguration('taskFile'),
                          'initialGoalFrame': ParameterValue(LaunchConfiguration('initialGoalFrame'), value_type=str)}]
         )
     ])

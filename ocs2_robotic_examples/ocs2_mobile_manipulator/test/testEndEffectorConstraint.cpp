@@ -75,8 +75,8 @@ class testEndEffectorConstraint : public ::testing::Test {
   std::unique_ptr<PinocchioEndEffectorKinematics> eeKinematicsPtr;
   std::unique_ptr<MobileManipulatorPreComputation> preComputationPtr;
   std::shared_ptr<ReferenceManager> referenceManagerPtr;
-  MobileManipulatorPinocchioMapping pinocchioMapping;
   ManipulatorModelInfo modelInfo;
+  MobileManipulatorPinocchioMapping pinocchioMapping;
 
  protected:
   ManipulatorModelInfo loadManipulatorModelInfo() {
@@ -123,4 +123,25 @@ TEST_F(testEndEffectorConstraint, testConstraintEvaluation) {
 
   std::cerr << "constraint:\n" << eeConstraint.getValue(0.0, x, *preComputationPtr) << '\n';
   std::cerr << "approximation:\n" << eeConstraint.getLinearApproximation(0.0, x, *preComputationPtr);
+}
+
+TEST_F(testEndEffectorConstraint, clonedConstraintsInterpolateTheirOwnPose) {
+  const vector_t start = (vector_t(7) << 0, 0, 0, 0, 0, 0, 1).finished();
+  const vector_t end = (vector_t(7) << 1, 2, 3, 0, 0, 1, 0).finished();
+  const vector_t bothStart = (vector_t(14) << start, end).finished();
+  const vector_t bothEnd = (vector_t(14) << end, start).finished();
+  ReferenceManager packed(TargetTrajectories({0, 1}, {bothStart, bothEnd}));
+  ReferenceManager primary(TargetTrajectories({0, 1}, {start, end}));
+  ReferenceManager secondary(TargetTrajectories({0, 1}, {end, start}));
+  preComputationPtr->request(Request::Cost + Request::Approximation, 0, x, vector_t::Zero(modelInfo.inputDim));
+  for (const auto offset : {0, 7}) {
+    EndEffectorConstraint original(*eeKinematicsPtr, packed, offset);
+    const std::unique_ptr<EndEffectorConstraint> copy(original.clone());
+    EndEffectorConstraint single(*eeKinematicsPtr, offset == 0 ? primary : secondary);
+    for (const auto time : {0.0, 0.25, 1.0}) {
+      EXPECT_TRUE(copy->getValue(time, x, *preComputationPtr).isApprox(single.getValue(time, x, *preComputationPtr)));
+      EXPECT_TRUE(copy->getLinearApproximation(time, x, *preComputationPtr).dfdx.isApprox(
+          single.getLinearApproximation(time, x, *preComputationPtr).dfdx));
+    }
+  }
 }

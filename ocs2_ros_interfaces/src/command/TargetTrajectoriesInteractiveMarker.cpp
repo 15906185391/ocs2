@@ -41,9 +41,21 @@ namespace ocs2 {
 TargetTrajectoriesInteractiveMarker::TargetTrajectoriesInteractiveMarker(
     const rclcpp::Node::SharedPtr& node, const std::string& topicPrefix,
     GaolPoseToTargetTrajectories gaolPoseToTargetTrajectories)
+    : TargetTrajectoriesInteractiveMarker(node, topicPrefix,
+          [convert = std::move(gaolPoseToTargetTrajectories)](const std::string&, const auto& p, const auto& q, const auto& obs) {
+            return convert(p, q, obs);
+          }) {
+  geometry_msgs::msg::Pose pose;
+  pose.position.z = 1.0;
+  pose.orientation.w = 1.0;
+  addGoal("Goal", "Right click to send command", pose);
+}
+
+TargetTrajectoriesInteractiveMarker::TargetTrajectoriesInteractiveMarker(
+    const rclcpp::Node::SharedPtr& node, const std::string& topicPrefix, NamedGoalCallback callback)
     : node_(node),
       server_(node_->declare_parameter<std::string>("interactiveMarkerNamespace", "simple_marker"), node_),
-      gaolPoseToTargetTrajectories_(std::move(gaolPoseToTargetTrajectories)) {
+      goalCallback_(std::move(callback)) {
   // observation subscriber
   auto observationCallback =
       [this](const ocs2_msgs::msg::MpcObservation::ConstSharedPtr& msg) {
@@ -63,9 +75,14 @@ TargetTrajectoriesInteractiveMarker::TargetTrajectoriesInteractiveMarker(
       [&](const visualization_msgs::msg::InteractiveMarkerFeedback::
               ConstSharedPtr& feedback) { processFeedback(feedback); };
   menuHandler_.insert("Send target pose", feedback_cb);
+}
 
-  // create an interactive marker for our server
+void TargetTrajectoriesInteractiveMarker::addGoal(const std::string& name, const std::string& description,
+                                                  const geometry_msgs::msg::Pose& pose) {
   auto interactiveMarker = createInteractiveMarker();
+  interactiveMarker.name = name;
+  interactiveMarker.description = description;
+  interactiveMarker.pose = pose;
 
   // add the interactive marker to our collection &
   // tell the server to call processFeedback() when feedback arrives for it
@@ -88,10 +105,7 @@ TargetTrajectoriesInteractiveMarker::createInteractiveMarker() const {
   visualization_msgs::msg::InteractiveMarker interactiveMarker;
   interactiveMarker.header.frame_id = "world";
   interactiveMarker.header.stamp = node_->now();
-  interactiveMarker.name = "Goal";
   interactiveMarker.scale = 0.2;
-  interactiveMarker.description = "Right click to send command";
-  interactiveMarker.pose.position.z = 1.0;
 
   // create a grey box marker
   const auto boxMarker = []() {
@@ -185,9 +199,11 @@ void TargetTrajectoriesInteractiveMarker::processFeedback(
     observation = latestObservation_;
   }
 
+  if (observation.state.size() == 0 || !position.allFinite() || !orientation.coeffs().allFinite() || orientation.norm() < 1e-8) return;
+
   // get TargetTrajectories
   const auto targetTrajectories =
-      gaolPoseToTargetTrajectories_(position, orientation, observation);
+      goalCallback_(feedback->marker_name, position, orientation.normalized(), observation);
 
   // publish TargetTrajectories
   targetTrajectoriesPublisherPtr_->publishTargetTrajectories(

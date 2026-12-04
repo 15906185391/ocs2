@@ -60,6 +60,7 @@ struct ManipulatorModelInfo {
   std::string baseFrame;                      // name of the root frame of the robot
   std::string eeFrame;                        // name of the end-effector frame of the robot
   std::vector<std::string> dofNames;          // name of the actuated DOFs in the robot
+  std::string secondEeFrame;                  // optional second 7D pose in the shared target
 };
 
 /**
