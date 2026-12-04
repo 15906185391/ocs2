@@ -42,6 +42,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <ocs2_core/penalties/Penalties.h>
 #include <ocs2_core/soft_constraint/StateInputSoftBoxConstraint.h>
 #include <ocs2_core/soft_constraint/StateSoftConstraint.h>
+#include <ocs2_core/soft_constraint/StateInputSoftConstraint.h>
+#include <ocs2_mobile_manipulator/constraint/ZmpConstraint.h>
 #include <ocs2_oc/synchronized_module/ReferenceManager.h>
 #include <ocs2_pinocchio_interface/PinocchioEndEffectorKinematics.h>
 #include <ocs2_pinocchio_interface/PinocchioEndEffectorKinematicsCppAd.h>
@@ -217,6 +219,19 @@ MobileManipulatorInterface::MobileManipulatorInterface(const std::string& taskFi
   addTool(eeFrame, 0, "");
   if (!manipulatorModelInfo_.secondEeFrame.empty()) {
     addTool(manipulatorModelInfo_.secondEeFrame, 7, "Second");
+  }
+  if (pt.get<bool>("zmp.activate", false)) {
+    if (modelType != ManipulatorModelType::OmnidirectionalMobileManipulator) {
+      throw std::invalid_argument("ZMP constraint requires the planar omnidirectional base");
+    }
+    const double weight = pt.get<double>("zmp.weight");
+    if (!(std::isfinite(weight) && weight > 0)) throw std::invalid_argument("Invalid ZMP penalty weight");
+    auto constraint = std::make_unique<ZmpConstraint>(*pinocchioInterfacePtr_, pt.get<double>("zmp.halfLength"),
+        pt.get<double>("zmp.halfWidth"), pt.get<double>("zmp.inset"), pt.get<double>("zmp.rampTime"));
+    auto penalty = std::make_unique<SquaredHingePenalty>(SquaredHingePenalty::Config{weight, 0.0});
+    problem_.finalSoftConstraintPtr->add("zmpAtRest", std::make_unique<StateSoftConstraint>(
+        constraint->atRest(), std::unique_ptr<PenaltyBase>(penalty->clone())));
+    problem_.softConstraintPtr->add("zmp", std::make_unique<StateInputSoftConstraint>(std::move(constraint), std::move(penalty)));
   }
   // self-collision avoidance constraint
   bool activateSelfCollision = true;

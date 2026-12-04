@@ -29,6 +29,7 @@ add_library(${PROJECT_NAME}
   src/FactoryFunctions.cpp
   src/MobileManipulatorPreComputation.cpp
   src/MobileManipulatorPinocchioMapping.cpp
+  src/constraint/ZmpConstraint.cpp
   src/constraint/EndEffectorConstraint.cpp
   src/dynamics/WheelBasedMobileManipulatorDynamics.cpp
   src/dynamics/DefaultManipulatorDynamics.cpp
@@ -128,6 +129,7 @@ if(BUILD_TESTING)
     )
   endmacro()
 
+  add_ocs2_test(ZmpConstraintTest test/testZmpConstraint.cpp)
   add_ocs2_test(OmnidirectionalMappingTest test/testOmnidirectionalMapping.cpp)
   add_ocs2_test(EnvironmentCollisionTest test/testEnvironmentCollision.cpp)
   add_ocs2_test(SelfCollisionTest test/testSelfCollision.cpp)

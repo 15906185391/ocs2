@@ -57,7 +57,7 @@ def check(output):
         lambda m: descriptions.append(m.data),
         QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL),
     )
-    n.create_subscription(MpcObservation, "/mobile_manipulator_mpc_observation", observations.append, 10)
+    n.create_subscription(MpcObservation, "/mobile_manipulator/applied_observation", observations.append, 10)
     n.create_subscription(MpcTargetTrajectories, "/mobile_manipulator_mpc_target", commands.append, 5)
 
     def wait(condition, seconds=40):

@@ -28,6 +28,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  ******************************************************************************/
 
 #include <ocs2_mobile_manipulator/MobileManipulatorInterface.h>
+#include <ocs2_mobile_manipulator/constraint/ZmpConstraint.h>
+#include <ocs2_core/soft_constraint/StateInputSoftConstraint.h>
 #include <ocs2_mobile_manipulator_ros/MobileManipulatorDummyVisualization.h>
 #include <ocs2_mpc/SystemObservation.h>
 #include <ocs2_ros_interfaces/mrt/MRT_ROS_Dummy_Loop.h>
@@ -40,6 +42,29 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 using namespace ocs2;
 using namespace mobile_manipulator;
+
+namespace {
+class ZmpDummyLoop final : public MRT_ROS_Dummy_Loop {
+ public:
+  ZmpDummyLoop(MRT_ROS_Interface& mrt, MobileManipulatorInterface& interface, const ZmpConstraint& zmp)
+      : MRT_ROS_Dummy_Loop(mrt, interface.mpcSettings().mrtDesiredFrequency_, interface.mpcSettings().mpcDesiredFrequency_),
+        zmp_(zmp), lastState_(interface.getInitialState()), lastInput_(vector_t::Zero(lastState_.size())) {}
+ private:
+  void modifyObservation(SystemObservation& observation) override {
+    // The policy supplies the requested end velocity. Integrate the accepted ramp from the last executed state.
+    if (observation.time > lastTime_) {
+      const vector_t desired = observation.input;
+      zmp_.advance(lastState_, lastInput_, desired, observation.time - lastTime_, observation.state, observation.input);
+      lastState_ = observation.state;
+      lastInput_ = observation.input;
+      lastTime_ = observation.time;
+    }
+  }
+  ZmpConstraint zmp_;
+  vector_t lastState_, lastInput_;
+  double lastTime_ = 0.0;
+};
+}  // namespace
 
 int main(int argc, char** argv) {
   const std::string robotName = "mobile_manipulator";
@@ -78,9 +103,16 @@ int main(int argc, char** argv) {
           node, interface);
 
   // Dummy MRT
-  MRT_ROS_Dummy_Loop dummy(mrt, interface.mpcSettings().mrtDesiredFrequency_,
-                           interface.mpcSettings().mpcDesiredFrequency_);
-  dummy.subscribeObservers({dummyVisualization});
+  std::unique_ptr<MRT_ROS_Dummy_Loop> dummy;
+  auto& costs = *interface.getOptimalControlProblem().softConstraintPtr;
+  size_t index;
+  if (costs.getTermIndex("zmp", index)) {
+    dummy = std::make_unique<ZmpDummyLoop>(mrt, interface, costs.get<StateInputSoftConstraint>("zmp").get<ZmpConstraint>());
+  } else {
+    dummy = std::make_unique<MRT_ROS_Dummy_Loop>(mrt, interface.mpcSettings().mrtDesiredFrequency_,
+                                                interface.mpcSettings().mpcDesiredFrequency_);
+  }
+  dummy->subscribeObservers({dummyVisualization});
 
   // initial state
   SystemObservation initObservation;
@@ -115,7 +147,7 @@ int main(int argc, char** argv) {
 
   // Run dummy (loops while ros is ok)
   try {
-    dummy.run(initObservation, initTargetTrajectories);
+    dummy->run(initObservation, initTargetTrajectories);
   } catch (const std::runtime_error&) {
     // SIGINT can invalidate the context while the dummy loop is spinning or sleeping.
     if (rclcpp::ok(node->get_node_base_interface()->get_context())) {

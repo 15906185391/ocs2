@@ -36,6 +36,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 #include <tf2_ros/transform_broadcaster.h>
 
 #include <deque>
+#include <ocs2_msgs/msg/mpc_observation.hpp>
 #include <geometry_msgs/msg/pose_array.hpp>
 #include <sensor_msgs/msg/joint_state.hpp>
 
@@ -80,6 +81,7 @@ class MobileManipulatorDummyVisualization final : public DummyObserver {
   std::deque<PathSample> observedPath_;
   rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr observedPathPublisher_;
 
+  rclcpp::Publisher<ocs2_msgs::msg::MpcObservation>::SharedPtr appliedPublisher_;
   rclcpp::Node::SharedPtr node_;
   PinocchioInterface pinocchioInterface_;
   const ManipulatorModelInfo modelInfo_;

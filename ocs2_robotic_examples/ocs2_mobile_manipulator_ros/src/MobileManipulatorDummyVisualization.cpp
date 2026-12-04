@@ -27,6 +27,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  ******************************************************************************/
 
+#include <ocs2_ros_interfaces/common/RosMsgConversions.h>
 #include <ocs2_core/misc/LoadData.h>
 #include <ocs2_core/misc/LoadStdVectorOfPair.h>
 #include <ocs2_mobile_manipulator/AccessHelperFunctions.h>
@@ -75,6 +76,7 @@ void assignIncreasingId(It firstIt, It lastIt, int startId = 0) {
 /******************************************************************************************************/
 /******************************************************************************************************/
 void MobileManipulatorDummyVisualization::launchVisualizerNode() {
+  appliedPublisher_ = node_->create_publisher<ocs2_msgs::msg::MpcObservation>("/mobile_manipulator/applied_observation", 10);
   jointPublisher_ =
       node_->create_publisher<sensor_msgs::msg::JointState>("joint_states", 1);
   stateOptimizedPublisher_ =
@@ -126,6 +128,9 @@ void MobileManipulatorDummyVisualization::update(
     const CommandData& command) {
   const rclcpp::Time timeStamp = node_->get_clock()->now();
 
+  if (appliedPublisher_->get_subscription_count()) {
+    appliedPublisher_->publish(ros_msg_conversions::createObservationMsg(observation));
+  }
   publishObservation(timeStamp, observation);
   publishTargetTrajectories(timeStamp, command.mpcTargetTrajectories_);
   publishOptimizedTrajectory(timeStamp, policy);

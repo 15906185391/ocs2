@@ -13,6 +13,17 @@ model_settings
   recompileLibraries              false
 }
 
+; Wheel-centre projections onto the level floor (base_link XY, metres).
+zmp
+{
+  activate    true
+  halfLength  0.2297
+  halfWidth   0.2297
+  inset       0.04     ; design reserve for contact and model uncertainty (m)
+  rampTime    0.10     ; modelled velocity rise / braking time (s), one MPC period
+  weight      5000     ; squared hinge on weight-normalized support wrench
+}
+
 ; DDP settings
 ddp
 {
